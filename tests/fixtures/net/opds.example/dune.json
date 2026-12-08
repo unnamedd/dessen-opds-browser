@@ -1,0 +1,30 @@
+{
+  "metadata": {
+    "@type": "http://schema.org/Book",
+    "title": {"en": "Dune", "fr": "Dune (édition française)"},
+    "subtitle": "Book \"One\"",
+    "author": {"name": "Frank Herbert", "sortAs": "Herbert, Frank"},
+    "translator": "Michel Demuth",
+    "identifier": "urn:isbn:978-0-441-01359-3",
+    "language": ["en", "fr"],
+    "published": "1965",
+    "publisher": {"name": "Chilton Books"},
+    "subject": [{"name": "Science Fiction", "scheme": "x", "code": "SF"}, "Classics"],
+    "belongsTo": {"series": [{"name": "Dune Chronicles", "position": 1}]},
+    "description": "<p>On the desert planet <b>Arrakis</b>&#8230;</p><p>Paul &amp; the Fremen.\ttabs and\\backslashes</p>"
+  },
+  "links": [
+    {"rel": "self", "href": "dune.json", "type": "application/opds-publication+json"},
+    {"rel": "http://opds-spec.org/acquisition/buy", "href": "/buy/dune", "type": "application/epub+zip",
+     "properties": {"price": {"currency": "USD", "value": 9.99}}},
+    {"rel": "http://opds-spec.org/acquisition", "href": "/lcp/dune.lcpl", "type": "application/vnd.readium.lcp.license.v1.0+json",
+     "properties": {"indirectAcquisition": [{"type": "application/epub+zip"}]}},
+    {"rel": "http://opds-spec.org/acquisition/open-access", "href": "/free/dune.pdf", "type": "application/pdf"},
+    {"rel": ["preview"], "href": "/sample/dune.epub", "type": "application/epub+zip"}
+  ],
+  "images": [
+    {"href": "/covers/dune-large.png", "type": "image/png", "height": 1200},
+    {"href": "/covers/dune.webp", "type": "image/webp", "height": 100},
+    {"href": "/covers/dune-small.jpg", "type": "image/jpeg", "height": 300}
+  ]
+}

@@ -1,0 +1,6 @@
+button 185,472 110x50 | Retry
+text 152,346 176x34 | Could Not Load
+text 210,480 60x34 | Retry
+text 58,16 137x34 | Server Error
+text 29,392 421x34 | The server did not answer. Check the
+text 133,426 214x34 | Wi-Fi and try again.

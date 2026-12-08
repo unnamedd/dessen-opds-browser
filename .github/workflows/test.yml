@@ -1,0 +1,47 @@
+# The app's checks on every push and pull request:
+# - `test`: the screen tests, with the Dessen CLI's dessen-test action alone:
+#   it installs dsn, checks and builds the app (and holds its release build to
+#   64 KB), runs every walk in tests/*.scenarios, and uploads the diff images
+#   as `screen-diffs` when a screen fails.
+# - `data`: the data layer's tests on the host, and clippy with no warning
+#   allowed, on the host (crates/opds) and for the device (the app).
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Free-Ink/dessen-cli/actions/dessen-test@main
+
+  data:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # rustup reads rust-toolchain.toml (channel, components, the RV32IM
+      # target) on the first cargo call.
+      - name: Data layer tests and clippy (host)
+        working-directory: crates/opds
+        run: |
+          cargo test
+          cargo clippy --all-targets -- -D warnings
+          cargo clippy --all-targets --release -- -D warnings
+      - name: Clippy (device)
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo clippy --all-targets --release -- -D warnings
+          cargo clippy --all-targets --features inspect -- -D warnings
+          cargo clippy --workspace -- -D warnings
+      - name: Format
+        run: cargo fmt --all --check

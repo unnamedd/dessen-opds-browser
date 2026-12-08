@@ -1,0 +1,7 @@
+button 185,457 110x50 | Retry
+text 152,331 176x34 | Could Not Load
+text 179,773 121x18 | From metadata.dev.
+text 58,16 113x34 | More Info
+text 210,465 60x34 | Retry
+text 29,377 421x34 | The server did not answer. Check the
+text 133,411 214x34 | Wi-Fi and try again.

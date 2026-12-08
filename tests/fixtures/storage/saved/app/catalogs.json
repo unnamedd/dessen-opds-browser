@@ -1,0 +1,8 @@
+[{"title": "OPDS Test Catalog", "url": "https://test.opds.io/2.0/home.json"},
+ {"title": "Paged Catalog", "url": "https://opds.example/paged/1.json"},
+ {"title": "Dune", "url": "https://opds.example/dune.json"},
+ {"title": "Server Error", "url": "https://opds.example/gone.json"},
+ {"title": "Empty Shelf", "url": "https://opds.example/empty.json"},
+ {"title": "Library Card", "url": "https://opds.example/auth.json"},
+ {"title": "Broken Page", "url": "https://opds.example/broken.json"},
+ {"title": "Old Catalog", "url": "https://opds.example/atom.xml"}]

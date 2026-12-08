@@ -1,0 +1,14 @@
+[package]
+name = "opds"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "The OPDS browser's data layer: feeds, publications, URLs and metadata.dev, without xpui or dessen."
+
+[lib]
+bench = false
+doctest = false
+
+[lints]
+workspace = true

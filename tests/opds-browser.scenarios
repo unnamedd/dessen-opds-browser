@@ -1,0 +1,374 @@
+# OPDS Browser's screens: a walk for each screen and state, and checks that
+# say in words what each one shows. `dsn test` runs every walk at 480x800,
+# 800x480 and 1448x1072 and compares 480x800 with the goldens in
+# golden/opds-browser/ beside this file. The format: docs/scenarios.md in the
+# Dessen CLI repository.
+#
+# Storage (fs=): fixtures/storage/new is a first run (the built-in catalog),
+# saved has a catalog for each state, none an emptied list, damaged a
+# catalogs.json cut short, downloaded a Moby-Dick already on the card.
+# Network (net=): fixtures/net, the saved answers the data layer's tests read
+# too; a request with no file there fails as a network failure does.
+#
+# A catalog's first page lists eight links before Moby-Dick, so the walks to
+# it go by keys (`c` opens the catalog, eight `n` reach the book, `c` opens
+# it): the book is below the fold in landscape, where a tap cannot reach it.
+#
+# skip=text on the walks that end on a long feed: the scroll view clips the
+# row cut by its bottom edge, and dsn's text rule does not see clips, so it
+# takes the clipped row for words over the line under the content.
+app = opds-browser
+manifest = app.json
+standards = taps actions
+coverage = full
+
+# Catalogs, the root screen.
+walk root fs=fixtures/storage/new expect="OPDS Test Catalog" :
+check bar "Catalogs" is pushed=no detail="1 catalog"
+check rule below bar "Catalogs"
+check list is rows=1
+check list below rule
+check button "Add Catalog" is style=bordered
+check button "Remove" is style=bordered
+check button "Add Catalog" left of button "Remove"
+check "Choose a catalog to browse it." below list
+walk saved fs=fixtures/storage/saved expect="Paged Catalog" :
+check bar "Catalogs" is pushed=no detail="8 catalogs"
+check rule below bar "Catalogs"
+check list is rows=8
+check button "Add Catalog" is style=bordered
+check button "Remove" is style=bordered
+walk damaged fs=fixtures/storage/damaged expect="The saved list is damaged: this is the built-in one." :
+check bar "Catalogs" is detail="1 catalog"
+check rule below bar "Catalogs"
+check list is rows=1
+check button "Add Catalog" is style=bordered
+check button "Remove" is style=bordered
+walk add fs=fixtures/storage/new expect="opds.example" : @"Add Catalog" type:opds.example/paged/1.json
+check bar "Catalogs" is detail="2 catalogs"
+check rule below bar "Catalogs"
+check list is rows=2
+check button "Add Catalog" is style=bordered
+check button "Remove" is style=bordered
+walk add-not-web fs=fixtures/storage/new expect="Only http and https addresses can be opened." : @"Add Catalog" type:ftp://opds.example/
+check bar "Catalogs" is detail="1 catalog"
+check rule below bar "Catalogs"
+check list is rows=1
+check "Only http and https addresses can be opened." below list
+check button "Add Catalog" is style=bordered
+check button "Remove" is style=bordered
+walk remove-which fs=fixtures/storage/saved expect="Remove Which Catalog?" : @Remove
+check dialog "Remove Which Catalog?" is options=8
+check bar "Catalogs" is detail="8 catalogs"
+check rule below bar "Catalogs"
+check list is rows=8
+check button "Add Catalog" is style=bordered
+check button "Remove" is style=bordered
+walk remove-sure fs=fixtures/storage/saved expect="Remove Paged Catalog?" : @Remove n c
+check dialog "Remove Paged Catalog?" is options=2
+check bar "Catalogs" is detail="8 catalogs"
+check rule below bar "Catalogs"
+check list is rows=8
+check button "Add Catalog" is style=bordered
+check button "Remove" is style=bordered
+walk removed fs=fixtures/storage/saved expect="Dune" : @Remove n c p c
+check bar "Catalogs" is detail="7 catalogs"
+check rule below bar "Catalogs"
+check list is rows=7
+check not "Paged Catalog" is shown
+check not dialog is shown
+check button "Add Catalog" is style=bordered
+check button "Remove" is style=bordered
+walk kept fs=fixtures/storage/saved expect="Paged Catalog" : @Remove n c @Keep
+check bar "Catalogs" is detail="8 catalogs"
+check rule below bar "Catalogs"
+check list is rows=8
+check not dialog is shown
+check button "Add Catalog" is style=bordered
+check button "Remove" is style=bordered
+walk no-catalogs fs=fixtures/storage/none expect="No Catalogs" :
+check bar "Catalogs" is pushed=no detail="0 catalogs"
+check rule below bar "Catalogs"
+check empty "No Catalogs" is shown
+check button "Add Catalog" is style=prominent
+check button "Add Catalog" inside empty "No Catalogs"
+check not button "Remove" is shown
+check not list is shown
+walk leave : b
+
+# A catalog's pages: links, then its groups of publications.
+walk catalog pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="Explore (Navigation Feed)" : @"OPDS Test Catalog"
+check bar "OPDS 2.0 Test Catalog" is pushed=yes
+check button "OPDS 2.0 Test Catalog" is role=back
+check rule below bar "OPDS 2.0 Test Catalog"
+check list is shown
+check group is shown
+check badge "Free" #1 is state=todo
+check badge is shown
+walk catalog-by-keys pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="Explore (Navigation Feed)" : c
+check bar "OPDS 2.0 Test Catalog" is pushed=yes
+check button "OPDS 2.0 Test Catalog" is role=back
+check rule below bar "OPDS 2.0 Test Catalog"
+check list is shown
+check group is shown
+check badge is shown
+walk navigation pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="Categories (404)" : @"OPDS Test Catalog" @"Explore (Navigation Feed)"
+check bar "OPDS 2.0 Test Navigation" is pushed=yes
+check button "OPDS 2.0 Test Navigation" is role=back
+check rule below bar "OPDS 2.0 Test Navigation"
+check list is rows=5
+check list below rule
+check "Choose a book to see it, or a link to open it." below list
+walk navigation-back pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="French Books (Publications Feed)" : @"OPDS Test Catalog" @"Explore (Navigation Feed)" @back
+check bar "OPDS 2.0 Test Catalog" is pushed=yes
+check button "OPDS 2.0 Test Catalog" is role=back
+check rule below bar "OPDS 2.0 Test Catalog"
+check list is shown
+check group is shown
+check badge is shown
+walk navigation-back-key pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="French Books (Publications Feed)" : @"OPDS Test Catalog" @"Explore (Navigation Feed)" b
+check bar "OPDS 2.0 Test Catalog" is pushed=yes
+check button "OPDS 2.0 Test Catalog" is role=back
+check rule below bar "OPDS 2.0 Test Catalog"
+check list is shown
+check group is shown
+check badge is shown
+walk catalog-back fs=fixtures/storage/new net=fixtures/net skip=text expect="Choose a catalog to browse it." : @"OPDS Test Catalog" b
+check bar "Catalogs" is pushed=no detail="1 catalog"
+check rule below bar "Catalogs"
+check list is rows=1
+check button "Add Catalog" is style=bordered
+check button "Remove" is style=bordered
+walk publications pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="Multiple Authors" : @"OPDS Test Catalog" @"French Books (Publications Feed)"
+check bar "OPDS 2.0 Test Publications" is pushed=yes
+check button "OPDS 2.0 Test Publications" is role=back
+check rule below bar "OPDS 2.0 Test Publications"
+check focus is shown
+check badge "Free" #1 is state=todo
+check badge is shown
+walk paged pushed fs=fixtures/storage/saved net=fixtures/net expect="Second Book" : @"Paged Catalog"
+check bar "Paged Catalog" is pushed=yes
+check button "Paged Catalog" is role=back
+check rule below bar "Paged Catalog"
+check button "Search" is style=bordered
+check button "Next" is style=bordered
+check button "Search" left of button "Next"
+check not button "Previous" is shown
+check focus is shown
+check badge "Free" is state=todo
+check badge "Not Here" is state=wrong
+check badge "Free" right of "First Book"
+check "First Book" above "Second Book"
+walk paged-next pushed fs=fixtures/storage/saved net=fixtures/net expect="Third Book" : @"Paged Catalog" @Next
+check bar "Paged Catalog" is pushed=yes
+check button "Paged Catalog" is role=back
+check rule below bar "Paged Catalog"
+check button "Previous" is style=bordered
+check not button "Next" is shown
+check focus is shown
+check badge "Not Here" is state=wrong
+walk paged-previous pushed fs=fixtures/storage/saved net=fixtures/net expect="First Book" : @"Paged Catalog" @Next @Previous
+check bar "Paged Catalog" is pushed=yes
+check button "Paged Catalog" is role=back
+check rule below bar "Paged Catalog"
+check button "Search" is style=bordered
+check button "Next" is style=bordered
+check not button "Previous" is shown
+check focus is shown
+check badge "Free" is state=todo
+check badge "Not Here" is state=wrong
+walk search pushed fs=fixtures/storage/saved net=fixtures/net expect="Voyage au centre de la Terre" : @"Paged Catalog" @Search type:verne
+check bar "Search: verne" is pushed=yes
+check button "Search: verne" is role=back
+check rule below bar "Search: verne"
+check focus is shown
+check badge "Free" is state=todo
+walk empty pushed fs=fixtures/storage/saved net=fixtures/net expect="Nothing Here" : @"Empty Shelf"
+check bar "Empty Shelf" is pushed=yes
+check button "Empty Shelf" is role=back
+check rule below bar "Empty Shelf"
+check empty "Nothing Here" is shown
+check empty "Nothing Here" below rule
+
+# A page that could not be shown, and why.
+walk sign-in pushed fs=fixtures/storage/saved net=fixtures/net expect="Needs Sign-In" : @"Library Card"
+check bar "Library Card" is pushed=yes
+check button "Library Card" is role=back
+check rule below bar "Library Card"
+check empty "Needs Sign-In" is shown
+check not button "Retry" is shown
+walk not-opds pushed fs=fixtures/storage/saved net=fixtures/net skip=text expect="Not an OPDS Catalog" : n n n n n n n c
+check bar "Old Catalog" is pushed=yes
+check button "Old Catalog" is role=back
+check rule below bar "Old Catalog"
+check empty "Not an OPDS Catalog" is shown
+check not button "Retry" is shown
+walk broken pushed fs=fixtures/storage/saved net=fixtures/net expect="Could Not Read" : @"Broken Page"
+check bar "Broken Page" is pushed=yes
+check button "Broken Page" is role=back
+check rule below bar "Broken Page"
+check empty "Could Not Read" is shown
+check button "Retry" is style=prominent
+check button "Retry" inside empty "Could Not Read"
+walk could-not-load pushed fs=fixtures/storage/saved net=fixtures/net expect="Could Not Load" : @"Server Error"
+check bar "Server Error" is pushed=yes
+check button "Server Error" is role=back
+check rule below bar "Server Error"
+check empty "Could Not Load" is shown
+check button "Retry" is style=prominent
+check button "Retry" inside empty "Could Not Load"
+walk retry pushed fs=fixtures/storage/saved net=fixtures/net expect="Could Not Load" : @"Server Error" @Retry
+check bar "Server Error" is pushed=yes
+check button "Server Error" is role=back
+check rule below bar "Server Error"
+check empty "Could Not Load" is shown
+check button "Retry" is style=prominent
+
+# A publication. The description is cut into pages: two at 480x800 and
+# 800x480, with arrows to turn them; one at 1448x1072, without.
+walk book pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text expect="Herman Melville" : c n n n n n n n n c
+check bar "Moby-Dick" is pushed=yes
+check button "Moby-Dick" is role=back
+check rule below bar "Moby-Dick"
+check pages below rule
+check image "Cover" left of "Herman Melville"
+check image "Cover" inside pages
+check button "" #1 left of button "" #2
+check button "" #2 inside pages
+check button "" #2 is focused=yes
+check button "Download" is style=prominent
+check button "More Info" is style=bordered
+check button "More Info" left of button "Download"
+check button "Download" in one row with button "More Info"
+check button "Download" below pages
+check not badge is shown
+walk book-large pushed sizes=1448x1072 fs=fixtures/storage/new net=fixtures/net skip=text expect="Herman Melville" : c n n n n n n n n c
+check bar "Moby-Dick" is pushed=yes
+check button "Moby-Dick" is role=back
+check rule below bar "Moby-Dick"
+check pages below rule
+check image "Cover" left of "Herman Melville"
+check not button "" is shown
+check button "Download" is style=prominent
+check button "More Info" is style=bordered
+check button "More Info" left of button "Download"
+check not badge is shown
+walk book-by-touch pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Herman Melville" : @"OPDS Test Catalog" @Moby-Dick
+check bar "Moby-Dick" is pushed=yes
+check button "Moby-Dick" is role=back
+check rule below bar "Moby-Dick"
+check pages below rule
+check image "Cover" left of "Herman Melville"
+check button "" #1 left of button "" #2
+check button "Download" is style=prominent
+check button "More Info" is style=bordered
+walk book-page-2 pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text : c n n n n n n n n c <
+check bar "Moby-Dick" is pushed=yes
+check button "Moby-Dick" is role=back
+check rule below bar "Moby-Dick"
+check pages below rule
+check not image "Cover" is shown
+check button "" #1 left of button "" #2
+check button "Download" is style=prominent
+check button "More Info" is style=bordered
+walk book-page-2-by-keys pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text : c n n n n n n n n c c
+check bar "Moby-Dick" is pushed=yes
+check button "Moby-Dick" is role=back
+check rule below bar "Moby-Dick"
+check pages below rule
+check not image "Cover" is shown
+check button "" #1 left of button "" #2
+check button "Download" is style=prominent
+check button "More Info" is style=bordered
+walk download pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text expect="Downloaded" : c n n n n n n n n c @Download
+check bar "Moby-Dick" is pushed=yes
+check button "Moby-Dick" is role=back
+check rule below bar "Moby-Dick"
+check pages below rule
+check badge "Downloaded" is state=done
+check badge "Downloaded" below "Herman Melville"
+check image "Cover" left of badge "Downloaded"
+check button "" #1 left of button "" #2
+check button "Read" is style=prominent
+check button "More Info" is style=bordered
+check not button "Download" is shown
+walk read pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text expect="Downloaded" : c n n n n n n n n c @Download @Read
+check bar "Moby-Dick" is pushed=yes
+check button "Moby-Dick" is role=back
+check rule below bar "Moby-Dick"
+check pages below rule
+check badge "Downloaded" is state=done
+check image "Cover" left of badge "Downloaded"
+check button "" #1 left of button "" #2
+check button "Read" is style=prominent
+check button "More Info" is style=bordered
+walk already pushed sizes=480x800,800x480 fs=fixtures/storage/downloaded net=fixtures/net skip=text expect="Downloaded" : c n n n n n n n n c
+check bar "Moby-Dick" is pushed=yes
+check button "Moby-Dick" is role=back
+check rule below bar "Moby-Dick"
+check pages below rule
+check badge "Downloaded" is state=done
+check image "Cover" left of badge "Downloaded"
+check button "" #1 left of button "" #2
+check button "Read" is style=prominent
+check button "More Info" is style=bordered
+walk not-here pushed sizes=480x800,1448x1072 fs=fixtures/storage/saved net=fixtures/net expect="Frank Herbert" : @Dune
+check bar "Dune" is pushed=yes
+check button "Dune" is role=back
+check rule below bar "Dune"
+check pages below rule
+check badge "Not Here" is state=wrong
+check image "Cover" left of badge "Not Here"
+check not button "" is shown
+check button "More Info" is style=bordered
+check not button "Download" is shown
+walk book-back fs=fixtures/storage/saved net=fixtures/net expect="Choose a catalog to browse it." : @Dune b
+check bar "Catalogs" is pushed=no detail="8 catalogs"
+check rule below bar "Catalogs"
+check list is rows=8
+check button "Add Catalog" is style=bordered
+check button "Remove" is style=bordered
+walk more-info pushed sizes=480x800,1448x1072 fs=fixtures/storage/saved net=fixtures/net expect="9780441013593" : @Dune @"More Info"
+check bar "More Info" is pushed=yes
+check button "More Info" is role=back
+check rule below bar "More Info"
+check pages below rule
+check not button "" is shown
+check "From metadata.dev." below pages
+walk more-info-landscape pushed sizes=800x480 fs=fixtures/storage/saved net=fixtures/net expect="9780441013593" : @Dune @"More Info"
+check bar "More Info" is pushed=yes
+check button "More Info" is role=back
+check rule below bar "More Info"
+check pages below rule
+check button "" #1 left of button "" #2
+check button "" #1 inside pages
+walk more-info-missing pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="Could Not Load" : c n n n n n n n n c @"More Info"
+check bar "More Info" is pushed=yes
+check button "More Info" is role=back
+check rule below bar "More Info"
+check empty "Could Not Load" is shown
+check button "Retry" is style=prominent
+
+# Memory. A covered feed screen lets go of its page and reads it again when
+# it shows again; deep walks ten levels down (past the eight levels with
+# files of their own, so Back to level 8 fetches its page again) and back.
+walk deep pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="French Books (Publications Feed)" : @"OPDS Test Catalog" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" b b b b b b b b b b
+check bar "OPDS 2.0 Test Catalog" is pushed=yes
+check button "OPDS 2.0 Test Catalog" is role=back
+check rule below bar "OPDS 2.0 Test Catalog"
+check list is shown
+check group is shown
+check badge is shown
+# The caps (made by a script, see NOTES.md, "Memory"): 16 saved catalogs at
+# the URL and title caps, a page past the row and text caps whose links are
+# at the href cap, and its first book past every cap. dessen::heap! rests on
+# this walk's peak: that book, its More Info, and back to the page.
+walk caps pushed sizes=480x800 fs=fixtures/storage/caps net=fixtures/net skip=text expect="This page has more than the reader keeps: these are the first." : c c @"More Info" b b
+check bar "Big" is pushed=yes
+check button "Big" is role=back
+check rule below bar "Big"
+check button "Search" is style=bordered
+check button "Previous" is style=bordered
+check button "Next" is style=bordered
+check focus is shown
+check badge is shown

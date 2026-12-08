@@ -1,0 +1,4 @@
+# `cargo test` here runs the data layer's tests on the computer it runs on,
+# not on the app's RISC-V target (the app's .cargo/config.toml sets that).
+[build]
+target = "host-tuple"

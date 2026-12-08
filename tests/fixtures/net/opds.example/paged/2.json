@@ -1,0 +1,12 @@
+{
+  "metadata": {"title": "Paged Catalog", "numberOfItems": 3, "itemsPerPage": 2, "currentPage": 2},
+  "links": [
+    {"rel": "self", "href": "https://opds.example/paged/2.json", "type": "application/opds+json"},
+    {"rel": "prev", "href": "1.json", "type": "application/opds+json"},
+    {"rel": "first", "href": "/paged/1.json", "type": "application/opds+json"}
+  ],
+  "publications": [
+    {"metadata": {"title": "Third Book"},
+     "links": [{"rel": "http://opds-spec.org/acquisition/borrow", "href": "/loan/3", "type": "application/epub+zip"}]}
+  ]
+}

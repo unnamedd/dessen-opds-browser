@@ -1,0 +1,6 @@
+button 185,472 110x50 | Retry
+text 58,16 146x34 | Broken Page
+text 151,346 177x34 | Could Not Read
+text 210,480 60x34 | Retry
+text 19,392 441x34 | The catalog sent a page that breaks off
+text 161,426 158x34 | or is not valid.

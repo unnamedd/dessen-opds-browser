@@ -1,0 +1,4 @@
+# No single-character names at all: not even i, x or n (min_ident_chars, on
+# in Cargo.toml's [workspace.lints]). A name says what it holds.
+allowed-idents-below-min-chars = []
+doc-valid-idents = ["CrossPoint", "FreeInk", "OPDS", ".."]

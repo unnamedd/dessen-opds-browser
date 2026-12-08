@@ -1,0 +1,22 @@
+{
+  "metadata": {"title": "Paged Catalog", "numberOfItems": 3, "itemsPerPage": 2, "currentPage": 1},
+  "links": [
+    {"rel": "self", "href": "https://opds.example/paged/1.json", "type": "application/opds+json"},
+    {"rel": "first", "href": "/paged/1.json", "type": "application/opds+json"},
+    {"rel": "last", "href": "2.json", "type": "application/opds+json"},
+    {"rel": "search", "href": "../search{?query}", "type": "application/opds+json", "templated": true}
+  ],
+  "facets": [
+    {"metadata": {"title": "Language"}, "links": [
+      {"rel": "self", "href": "1.json", "title": "All", "properties": {"numberOfItems": 3}},
+      {"href": "fr.json", "title": "French", "properties": {"numberOfItems": 1}}
+    ]}
+  ],
+  "publications": [
+    {"metadata": {"title": "First Book", "author": "Ann Author"},
+     "links": [{"rel": "http://opds-spec.org/acquisition/open-access", "href": "/books/first.epub", "type": "application/epub+zip"}]},
+    {"metadata": {"title": "Second Book", "author": [{"name": "Ben Author"}, "Cy Author"]},
+     "links": [{"rel": "http://opds-spec.org/acquisition/open-access", "href": "/books/second.pdf", "type": "application/pdf"}]}
+  ],
+  "links": [{"rel": "next", "href": "2.json", "type": "application/opds+json"}]
+}

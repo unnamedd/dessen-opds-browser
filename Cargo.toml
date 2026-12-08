@@ -1,0 +1,66 @@
+[package]
+name = "opds-browser"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+# The data layer's device side (src/net.rs); the screens link only what they
+# call.
+[lib]
+name = "opds_browser"
+path = "src/lib.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "opds-browser"
+path = "src/main.rs"
+test = false
+bench = false
+
+[features]
+# The test build: every xpui component reports what it is to the screen tests
+# (dsn_describe), so the scenarios' checks can name it. `dsn test` builds with
+# it; a release build leaves it off and carries none of it.
+inspect = ["xpui/inspect", "xpui-dessen/inspect"]
+
+[dependencies]
+xpui = { git = "https://github.com/XPUI-Framework/xpui-framework", branch = "main" }
+xpui-dessen = { git = "https://github.com/XPUI-Framework/xpui-backends", branch = "main" }
+dessen = { git = "https://github.com/Free-Ink/dessen", branch = "master", features = ["heap"] }
+# The data layer: OPDS feeds, publications, URLs, metadata.dev, in plain Rust
+# with host tests (crates/opds). No xpui and no dessen in it.
+opds = { path = "crates/opds" }
+
+[lints]
+workspace = true
+
+# The app and its data layer. `cargo test` inside crates/opds runs the data
+# layer's tests on the host (its .cargo/config.toml picks the host target).
+[workspace]
+resolver = "3"
+members = [".", "crates/opds"]
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_qualifications = "warn"
+
+# Clippy as dessen-tooling runs it: pedantic, and no names of one character
+# (clippy.toml allows none).
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+min_ident_chars = "warn"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[profile.dev]
+panic = "abort"
