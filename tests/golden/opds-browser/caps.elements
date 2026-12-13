@@ -5,31 +5,29 @@ text 20,501 368x34 | 4 Long Title Long Title Long Title
 text 20,606 368x34 | 5 Long Title Long Title Long Title
 text 20,711 368x34 | 6 Long Title Long Title Long Title
 text 20,81 87x34 | Capped
+text 58,16 385x34 | Caps tttttttttttttttttttttttttttttttttttt
+text 112,773 256x18 | Choose a book to see it, or a link to open it.
 text 20,256 357x18 | First Author With A Long Name, Second Author With A Long
 text 20,361 357x18 | First Author With A Long Name, Second Author With A Long
 text 20,466 357x18 | First Author With A Long Name, Second Author With A Long
 text 20,571 357x18 | First Author With A Long Name, Second Author With A Long
 text 20,676 357x18 | First Author With A Long Name, Second Author With A Long
-text 20,781 357x18 | First Author With A Long Name, Second Author With A Long
-text 406,108 50x34 | Free
-text 406,213 50x34 | Free
-text 406,318 50x34 | Free
-text 406,423 50x34 | Free
-text 406,528 50x34 | Free
-text 406,633 50x34 | Free
-text 406,738 50x34 | Free
+text 404,108 50x34 | Free
+text 404,213 50x34 | Free
+text 404,318 50x34 | Free
+text 404,423 50x34 | Free
+text 404,528 50x34 | Free
+text 404,633 50x34 | Free
+text 404,738 50x23 | Free
 text 20,220 348x34 | Long Title Long Title Long Title
 text 20,325 348x34 | Long Title Long Title Long Title
 text 20,430 348x34 | Long Title Long Title Long Title
 text 20,535 348x34 | Long Title Long Title Long Title
 text 20,640 348x34 | Long Title Long Title Long Title
-text 20,745 348x34 | Long Title Long Title Long Title
-text 385,16 54x34 | Next
-text 227,16 99x34 | Previous
-text 91,16 77x34 | Search
-text 58,773 363x18 | This page has more than the reader keeps: these are the first.
+text 20,745 348x16 | Long Title Long Title Long Title
 text 20,151 360x18 | nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
 text 20,115 351x34 | xxxxxxxxxxxxxxxxxxxxxxxxxxx
+text 443,16 18x34 | …
 text 371,115 18x34 | …
 text 380,151 9x18 | …
 text 368,220 18x34 | …
@@ -42,5 +40,4 @@ text 368,535 18x34 | …
 text 377,571 9x18 | …
 text 368,640 18x34 | …
 text 377,676 9x18 | …
-text 368,745 18x34 | …
-text 377,781 9x18 | …
+text 368,745 18x16 | …

@@ -1,0 +1,125 @@
+app = opds-browser
+manifest = app.json
+standards = taps actions
+coverage = full
+
+# Long lists: a page of 150 books, one of 120 links, and a feed of five
+# pages of 30 books chained by rel=next, read as one list: its next page is
+# read as the reader nears the end, and there is no Previous or Next. Keys
+# and swipes reach the end; the 140th row opens, and Back comes back to it.
+
+walk long-books pushed fs=fixtures/storage/longlist net=fixtures/net expect="Book 001" : @"Long Shelf"
+check bar "Long Shelf" is pushed=yes
+check button "Long Shelf" is role=back
+check rule below bar "Long Shelf"
+check badge is shown
+check focus is shown
+walk long-books-end-by-keys pushed fs=fixtures/storage/longlist net=fixtures/net expect="Book 150" : @"Long Shelf" n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n
+check bar "Long Shelf" is pushed=yes
+check button "Long Shelf" is role=back
+check rule below bar "Long Shelf"
+check badge is shown
+check focus is shown
+walk long-books-end-by-swipe pushed fs=fixtures/storage/longlist net=fixtures/net expect="Book 150" : @"Long Shelf" ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^
+check bar "Long Shelf" is pushed=yes
+check button "Long Shelf" is role=back
+check rule below bar "Long Shelf"
+check badge is shown
+check focus is shown
+walk long-books-140 pushed fs=fixtures/storage/longlist net=fixtures/net expect="Book 140" : @"Long Shelf" n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n c
+check bar "Book 140" is pushed=yes
+check button "Book 140" is role=back
+check rule below bar "Book 140"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check button "Download" is style=prominent
+walk long-books-140-back pushed fs=fixtures/storage/longlist net=fixtures/net expect="Book 140" : @"Long Shelf" n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n c b
+check bar "Long Shelf" is pushed=yes
+check button "Long Shelf" is role=back
+check rule below bar "Long Shelf"
+check badge is shown
+check "Book 140" inside focus
+walk many-links pushed sizes=480x800,800x480 fs=fixtures/storage/longlist net=fixtures/net expect="Shelf 001" : @"Many Links"
+check bar "Many Links" is pushed=yes
+check button "Many Links" is role=back
+check rule below bar "Many Links"
+check list is rows=120 selected=0
+walk many-links-end-by-keys pushed fs=fixtures/storage/longlist net=fixtures/net expect="Shelf 120" : @"Many Links" n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n
+check bar "Many Links" is pushed=yes
+check button "Many Links" is role=back
+check rule below bar "Many Links"
+check list is rows=120 selected=119
+walk many-links-end-by-swipe pushed fs=fixtures/storage/longlist net=fixtures/net expect="Shelf 120" : @"Many Links" ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^
+check bar "Many Links" is pushed=yes
+check button "Many Links" is role=back
+check rule below bar "Many Links"
+check list is rows=120
+walk many-links-110 pushed fs=fixtures/storage/longlist net=fixtures/net expect="Book 001" : @"Many Links" n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n c
+check bar "Shelf 110" is pushed=yes
+check button "Shelf 110" is role=back
+check rule below bar "Shelf 110"
+check badge is shown
+check focus is shown
+check "Book 001" inside focus
+walk many-links-110-back pushed sizes=480x800,1448x1072 fs=fixtures/storage/longlist net=fixtures/net expect="Shelf 110" : @"Many Links" n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n c b
+check bar "Many Links" is pushed=yes
+check button "Many Links" is role=back
+check rule below bar "Many Links"
+check list is rows=120 selected=109
+walk paged-shelf pushed fs=fixtures/storage/longlist net=fixtures/net expect="Book 001" : @"Paged Shelf"
+check bar "Paged Shelf" is pushed=yes
+check button "Paged Shelf" is role=back
+check rule below bar "Paged Shelf"
+check badge is shown
+check focus is shown
+walk paged-shelf-end-by-keys pushed fs=fixtures/storage/longlist net=fixtures/net expect="Book 150" : @"Paged Shelf" n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n
+check bar "Paged Shelf" is pushed=yes
+check button "Paged Shelf" is role=back
+check rule below bar "Paged Shelf"
+check badge is shown
+check focus is shown
+walk paged-shelf-end-by-swipe pushed fs=fixtures/storage/longlist net=fixtures/net expect="Book 150" : @"Paged Shelf" ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^
+check bar "Paged Shelf" is pushed=yes
+check button "Paged Shelf" is role=back
+check rule below bar "Paged Shelf"
+check badge is shown
+check focus is shown
+walk paged-shelf-140 pushed fs=fixtures/storage/longlist net=fixtures/net expect="Book 140" : @"Paged Shelf" n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n c
+check bar "Book 140" is pushed=yes
+check button "Book 140" is role=back
+check rule below bar "Book 140"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check button "Download" is style=prominent
+walk paged-shelf-140-back pushed fs=fixtures/storage/longlist net=fixtures/net expect="Book 140" : @"Paged Shelf" n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n n c b
+check bar "Paged Shelf" is pushed=yes
+check button "Paged Shelf" is role=back
+check rule below bar "Paged Shelf"
+check badge is shown
+check "Book 140" inside focus
+# A next page that cannot be read says why on the line, under the rows
+# kept; coming near the end again tries it again.
+walk broken-next pushed fs=fixtures/storage/longlist net=fixtures/net expect="Book 030" : @"Broken Shelf" n n n n n n n n n n n n n n n n n n n n n n n n n n n n n
+check bar "Broken Shelf" is pushed=yes
+check button "Broken Shelf" is role=back
+check rule below bar "Broken Shelf"
+check badge is shown
+check focus is shown
+check not button "Next" is shown
+check "The server did not answer. Check the Wi-Fi and try again." below "Book 030"
+# The memory a list holds is the same for 32 rows, 150 and 500: a window
+# of one chunk in memory, the rest on the card (NOTES.md, "Long lists").
+walk short-shelf-end pushed sizes=480x800 fs=fixtures/storage/longlist net=fixtures/net expect="Book 032" : @"Short Shelf" ^ ^ ^ ^ ^ ^ ^ ^
+check bar "Short Shelf" is pushed=yes
+check button "Short Shelf" is role=back
+check rule below bar "Short Shelf"
+check badge is shown
+check focus is shown
+walk five-hundred-end pushed sizes=480x800 fs=fixtures/storage/longlist net=fixtures/net expect="Book 500" : @"Five Hundred" ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^ ^
+check bar "Five Hundred" is pushed=yes
+check button "Five Hundred" is role=back
+check rule below bar "Five Hundred"
+check badge is shown
+check focus is shown

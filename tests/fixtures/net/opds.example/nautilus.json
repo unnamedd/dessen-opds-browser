@@ -1,0 +1,14 @@
+{
+  "metadata": {
+    "@type": "http://schema.org/Book",
+    "title": "Nautilus",
+    "author": "Jules Verne",
+    "subject": [{"name": "Adventure", "links": [{"href": "subjects/space-opera.json", "type": "application/opds+json"}]}],
+    "description": "<p>A submarine under the seas.</p>"
+  },
+  "links": [
+    {"rel": "self", "href": "nautilus.json", "type": "application/opds-publication+json"},
+    {"rel": "http://opds-spec.org/acquisition/open-access", "href": "/books/nautilus.epub", "type": "application/epub+zip"}
+  ],
+  "images": [{"href": "/covers/nautilus.png", "type": "image/png", "height": 300}]
+}

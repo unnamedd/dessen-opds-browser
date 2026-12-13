@@ -1,0 +1,6 @@
+{"metadata": {"title": "Members' Shelf"},
+ "links": [{"rel": "self", "href": "https://opds.example/private-2.json", "type": "application/opds+json"}],
+ "navigation": [
+  {"href": "paged/1.json", "title": "Paged Books", "type": "application/opds+json"},
+  {"href": "dune.json", "title": "Dune", "type": "application/opds+json"}
+ ]}

@@ -1,0 +1,21 @@
+{
+  "metadata": {"title": "Book Shop"},
+  "links": [{"rel": "self", "href": "shop.json", "type": "application/opds+json"}],
+  "publications": [
+    {"metadata": {"title": "Bought Book", "author": "Ann Author"},
+     "links": [{"rel": "http://opds-spec.org/acquisition/buy", "href": "/books/nautilus.epub", "type": "application/epub+zip",
+                "properties": {"price": {"currency": "EUR", "value": 6.99}}}]},
+    {"metadata": {"title": "Lent Book", "author": "Ben Author"},
+     "links": [{"rel": "http://opds-spec.org/acquisition/borrow", "href": "/books/nautilus.epub", "type": "application/epub+zip",
+                "properties": {"availability": {"state": "available"}, "copies": {"total": 5, "available": 2}, "holds": {"total": 0}}}]},
+    {"metadata": {"title": "Waiting Book", "author": "Cy Author"},
+     "links": [{"rel": "http://opds-spec.org/acquisition/borrow", "href": "/hold/waiting", "type": "application/epub+zip",
+                "properties": {"availability": {"state": "unavailable"}, "copies": {"total": 3, "available": 0}, "holds": {"total": 4}}}]},
+    {"metadata": {"title": "Sampled Book", "author": "Dee Author"},
+     "links": [{"rel": "http://opds-spec.org/acquisition/buy", "href": "/shop.json", "type": "text/html",
+                "properties": {"price": {"currency": "USD", "value": "12.00"}}},
+               {"rel": ["http://opds-spec.org/acquisition/sample", "preview"], "href": "/books/nautilus.epub", "type": "application/epub+zip"}]},
+    {"metadata": {"title": "Linked Book", "author": "Eve Author"},
+     "links": [{"rel": "http://opds-spec.org/acquisition/open-access", "href": "/nautilus.json", "type": "application/opds-publication+json"}]}
+  ]
+}

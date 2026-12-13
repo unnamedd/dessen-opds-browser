@@ -1,0 +1,13 @@
+text 58,16 124x34 | Add Server
+text 74,386 86x34 | Discard
+text 62,337 227x34 | Discard This Server?
+text 74,426 143x34 | Keep Editing
+text 372,124 84x34 | Not Set
+text 372,168 84x34 | Not Set
+text 372,212 84x34 | Not Set
+text 28,212 111x34 | Password
+text 28,80 146x34 | Server Name
+text 28,124 125x34 | Server URL
+text 400,80 56x34 | Shelf
+text 126,773 227x18 | Type its Server URL to save the server.
+text 28,168 118x34 | Username

@@ -1,0 +1,6 @@
+{"metadata": {"title": "calibre Library"},
+ "links": [{"rel": "self", "href": "/opds", "type": "application/opds+json"}],
+ "publications": [
+  {"metadata": {"title": "Frankenstein", "author": "Mary Shelley"},
+   "links": [{"rel": "http://opds-spec.org/acquisition", "href": "/book/1", "type": "application/opds-publication+json"}]}
+ ]}

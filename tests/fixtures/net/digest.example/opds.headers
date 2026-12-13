@@ -1,0 +1,1 @@
+WWW-Authenticate: Digest realm="calibre", nonce="abc", qop="auth"

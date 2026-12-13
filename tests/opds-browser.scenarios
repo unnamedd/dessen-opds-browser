@@ -6,184 +6,416 @@
 #
 # Storage (fs=): fixtures/storage/new is a first run (the built-in catalog),
 # saved has a catalog for each state, none an emptied list, damaged a
-# catalogs.json cut short, downloaded a Moby-Dick already on the card.
+# catalogs.json cut short, signed a server saved with a user name and
+# password, downloaded a Moby-Dick already on the card, calibre a server
+# that needs an Accept line and one that wants Digest. (longlist, for
+# long-lists.scenarios: lists of 32 to 500 rows.)
 # Network (net=): fixtures/net, the saved answers the data layer's tests read
 # too; a request with no file there fails as a network failure does.
 #
 # A catalog's first page lists eight links before Moby-Dick, so the walks to
 # it go by keys (`c` opens the catalog, eight `n` reach the book, `c` opens
 # it): the book is below the fold in landscape, where a tap cannot reach it.
+# So are the saved list's last catalogs in landscape: Broken Page and Old
+# Catalog are reached by keys too, one stop a row.
 #
-# skip=text on the walks that end on a long feed: the scroll view clips the
-# row cut by its bottom edge, and dsn's text rule does not see clips, so it
-# takes the clipped row for words over the line under the content.
+# skip=text on the walks that end on a long feed or pass through a long
+# list: the scroll view clips the row cut by its edge, and dsn's text rule
+# does not see clips, so it takes the clipped row for words over the bar or
+# the line under the content.
 app = opds-browser
 manifest = app.json
 standards = taps actions
 coverage = full
 
-# Catalogs, the root screen.
+# Servers, the root screen: the saved catalogs. A tap on a row opens its
+# catalog, and a long press shows its options (Open, Edit, Delete), as
+# CrossPoint's file list does; the bar's "+" opens Add Server. One stop a
+# row for the keys: Confirm opens it, and Confirm held shows its options on
+# every board. dsn sends no held key, so the walks reach the options by touch
+# (@@); xpui's own tests hold Confirm on a row shaped as this one is
+# (screen/runtime/tests/presses.rs).
 walk root fs=fixtures/storage/new expect="OPDS Test Catalog" :
-check bar "Catalogs" is pushed=no detail="1 catalog"
-check rule below bar "Catalogs"
-check list is rows=1
-check list below rule
-check button "Add Catalog" is style=bordered
-check button "Remove" is style=bordered
-check button "Add Catalog" left of button "Remove"
-check "Choose a catalog to browse it." below list
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check "test.opds.io" below "OPDS Test Catalog"
+check focus is shown
+check "OPDS Test Catalog" inside focus
+check "Hold a server for its options." below "test.opds.io"
 walk saved fs=fixtures/storage/saved expect="Paged Catalog" :
-check bar "Catalogs" is pushed=no detail="8 catalogs"
-check rule below bar "Catalogs"
-check list is rows=8
-check button "Add Catalog" is style=bordered
-check button "Remove" is style=bordered
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check "Paged Catalog" below "OPDS Test Catalog"
+check "opds.example" #1 below "Paged Catalog"
+check focus is shown
+check "OPDS Test Catalog" inside focus
+walk saved-by-keys board=buttons fs=fixtures/storage/saved expect="Hold a server for its options." : n
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon focused=no
+check focus is shown
+check "Paged Catalog" inside focus
 walk damaged fs=fixtures/storage/damaged expect="The saved list is damaged: this is the built-in one." :
-check bar "Catalogs" is detail="1 catalog"
-check rule below bar "Catalogs"
-check list is rows=1
-check button "Add Catalog" is style=bordered
-check button "Remove" is style=bordered
-walk add fs=fixtures/storage/new expect="opds.example" : @"Add Catalog" type:opds.example/paged/1.json
-check bar "Catalogs" is detail="2 catalogs"
-check rule below bar "Catalogs"
-check list is rows=2
-check button "Add Catalog" is style=bordered
-check button "Remove" is style=bordered
-walk add-not-web fs=fixtures/storage/new expect="Only http and https addresses can be opened." : @"Add Catalog" type:ftp://opds.example/
-check bar "Catalogs" is detail="1 catalog"
-check rule below bar "Catalogs"
-check list is rows=1
-check "Only http and https addresses can be opened." below list
-check button "Add Catalog" is style=bordered
-check button "Remove" is style=bordered
-walk remove-which fs=fixtures/storage/saved expect="Remove Which Catalog?" : @Remove
-check dialog "Remove Which Catalog?" is options=8
-check bar "Catalogs" is detail="8 catalogs"
-check rule below bar "Catalogs"
-check list is rows=8
-check button "Add Catalog" is style=bordered
-check button "Remove" is style=bordered
-walk remove-sure fs=fixtures/storage/saved expect="Remove Paged Catalog?" : @Remove n c
-check dialog "Remove Paged Catalog?" is options=2
-check bar "Catalogs" is detail="8 catalogs"
-check rule below bar "Catalogs"
-check list is rows=8
-check button "Add Catalog" is style=bordered
-check button "Remove" is style=bordered
-walk removed fs=fixtures/storage/saved expect="Dune" : @Remove n c p c
-check bar "Catalogs" is detail="7 catalogs"
-check rule below bar "Catalogs"
-check list is rows=7
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check focus is shown
+walk no-catalogs fs=fixtures/storage/none expect="No Servers" :
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check empty "No Servers" is shown
+check button "Add Server" is style=prominent
+check button "Add Server" inside empty "No Servers"
+check not focus is shown
+walk leave : b
+walk options fs=fixtures/storage/saved expect="Delete" : @@"Paged Catalog"
+check dialog "Paged Catalog" is options=3
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+# On a board with keys alone, a plain Confirm opens the server, as a tap does.
+walk open-by-keys pushed board=buttons fs=fixtures/storage/saved net=fixtures/net expect="Second Book" : n c
+check bar "Paged Catalog" is pushed=yes
+check button "Paged Catalog" is role=back
+check rule below bar "Paged Catalog"
+walk options-open pushed fs=fixtures/storage/saved net=fixtures/net expect="Second Book" : @@"Paged Catalog" @Open
+check bar "Paged Catalog" is pushed=yes
+check button "Paged Catalog" is role=back
+check rule below bar "Paged Catalog"
+walk options-dismissed fs=fixtures/storage/saved expect="Paged Catalog" : @@"Paged Catalog" b
+check not dialog is shown
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check focus is shown
+walk delete-sure fs=fixtures/storage/saved expect="Delete Paged Catalog?" : @@"Paged Catalog" @Delete
+check dialog "Delete Paged Catalog?" is options=2
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+walk deleted fs=fixtures/storage/saved expect="Dune" : @@"Paged Catalog" @Delete p c
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
 check not "Paged Catalog" is shown
 check not dialog is shown
-check button "Add Catalog" is style=bordered
-check button "Remove" is style=bordered
-walk kept fs=fixtures/storage/saved expect="Paged Catalog" : @Remove n c @Keep
-check bar "Catalogs" is detail="8 catalogs"
-check rule below bar "Catalogs"
-check list is rows=8
+check "Dune" below "OPDS Test Catalog"
+check focus is shown
+walk kept fs=fixtures/storage/saved expect="Paged Catalog" : @@"Paged Catalog" @Delete @Keep
 check not dialog is shown
-check button "Add Catalog" is style=bordered
-check button "Remove" is style=bordered
-walk no-catalogs fs=fixtures/storage/none expect="No Catalogs" :
-check bar "Catalogs" is pushed=no detail="0 catalogs"
-check rule below bar "Catalogs"
-check empty "No Catalogs" is shown
-check button "Add Catalog" is style=prominent
-check button "Add Catalog" inside empty "No Catalogs"
-check not button "Remove" is shown
-check not list is shown
-walk leave : b
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check "Paged Catalog" below "OPDS Test Catalog"
+check focus is shown
+
+# Add Server and Edit Server, pushed: a server's name, address, user name
+# and password, each typed with the firmware's keyboard (type: answers it)
+# and saved as soon as it is typed; each row has its name on the left and
+# its value on the right, Not Set when empty, as CrossPoint's settings. A
+# new server is saved once it has an address.
+walk add-screen pushed fs=fixtures/storage/new expect="Type its Server URL to save the server." : @"Add Server"
+check bar "Add Server" is pushed=yes
+check button "Add Server" is role=back
+check rule below bar "Add Server"
+check list is rows=4 selected=0
+check list below rule
+check "Not Set" #1 right of "Server Name"
+check "Not Set" #2 right of "Server URL"
+check "Username" below "Server URL"
+check "Password" below "Username"
+check "Type its Server URL to save the server." below list
+walk add-screen-by-keys pushed fs=fixtures/storage/new expect="Type its Server URL to save the server." : p c
+check bar "Add Server" is pushed=yes
+check button "Add Server" is role=back
+check rule below bar "Add Server"
+check list is rows=4 selected=0
+walk add-first-by-keys pushed fs=fixtures/storage/none expect="Type its Server URL to save the server." : c
+check bar "Add Server" is pushed=yes
+check button "Add Server" is role=back
+check rule below bar "Add Server"
+check list is rows=4 selected=0
+walk add-typed pushed fs=fixtures/storage/new expect="opds.example" : @"Add Server" @"Server Name" type:Shelf @"Server URL" type:opds.example/paged/1.json
+check bar "Add Server" is pushed=yes
+check button "Add Server" is role=back
+check rule below bar "Add Server"
+check list is rows=4 selected=1
+check "Shelf" right of "Server Name"
+check "opds.example" right of "Server URL"
+check "Saved as typed: choose a field to change it." below list
+walk add-signed pushed fs=fixtures/storage/new expect="******" : @"Add Server" @"Server URL" type:opds.example/auth.json @Username type:ann @Password type:secret
+check bar "Add Server" is pushed=yes
+check button "Add Server" is role=back
+check rule below bar "Add Server"
+check list is rows=4 selected=3
+check "ann" right of "Username"
+check "******" right of "Password"
+check not "secret" is shown
+# Autosave: what was typed is saved as it is typed, and Back keeps it. Focus
+# returns to the control that opened the screen.
+walk add fs=fixtures/storage/new expect="opds.example" : @"Add Server" @"Server URL" type:opds.example/paged/1.json @back
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon focused=yes
+check "opds.example" #1 below "OPDS Test Catalog"
+walk add-titled fs=fixtures/storage/new expect="Shelf" : @"Add Server" @"Server Name" type:Shelf @"Server URL" type:opds.example/paged/1.json @back
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon focused=yes
+check "Shelf" below "OPDS Test Catalog"
+walk add-by-keys fs=fixtures/storage/new expect="opds.example" : p c n c type:opds.example/paged/1.json b
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon focused=yes
+check "opds.example" #1 below "OPDS Test Catalog"
+walk add-first-back-by-keys fs=fixtures/storage/none expect="opds.example" : c n c type:opds.example/paged/1.json b
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check focus is shown
+check not empty is shown
+# A new server with no address yet is not saved: Back asks first, as there
+# is work to lose (Keep Editing chosen), and Discard leaves the list as it
+# was. With nothing typed, Back leaves at once.
+walk add-discard pushed fs=fixtures/storage/new expect="Discard This Server?" : @"Add Server" @"Server Name" type:Shelf @back
+check dialog "Discard This Server?" is options=2
+check bar "Add Server" is pushed=yes
+check button "Add Server" is role=back
+check rule below bar "Add Server"
+check list is rows=4
+# Discard is chosen by keys (Keep Editing is selected): `dsn test --peaks`
+# types nothing, so no dialog comes, and a step naming Discard would stop it.
+walk add-unsaved fs=fixtures/storage/new expect="OPDS Test Catalog" : @"Add Server" @"Server Name" type:Shelf @back p c
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon focused=yes
+check not "Shelf" is shown
+walk add-not-web pushed fs=fixtures/storage/new expect="Only http and https addresses can be opened." : @"Add Server" @"Server URL" type:ftp://opds.example/
+check bar "Add Server" is pushed=yes
+check button "Add Server" is role=back
+check rule below bar "Add Server"
+check list is rows=4 selected=1
+check "Not Set" #2 right of "Server URL"
+check "Only http and https addresses can be opened." below list
+walk add-full pushed fs=fixtures/storage/caps expect="The list is full: delete a server first." : @"Add Server" @"Server URL" type:a.test
+check bar "Add Server" is pushed=yes
+check button "Add Server" is role=back
+check rule below bar "Add Server"
+check list is rows=4 selected=1
+check "Not Set" #2 right of "Server URL"
+check "The list is full: delete a server first." below list
+walk add-damaged pushed fs=fixtures/storage/damaged expect="The saved list is damaged, so changes are not kept." : @"Add Server" @"Server URL" type:a.test
+check bar "Add Server" is pushed=yes
+check button "Add Server" is role=back
+check rule below bar "Add Server"
+check list is rows=4 selected=1
+check "Not Set" #2 right of "Server URL"
+check "The saved list is damaged, so changes are not kept." below list
+walk edit-screen pushed fs=fixtures/storage/saved expect="opds.example" : @@"Paged Catalog" @Edit
+check bar "Edit Server" is pushed=yes
+check button "Edit Server" is role=back
+check rule below bar "Edit Server"
+check list is rows=4 selected=0
+check "Paged Catalog" right of "Server Name"
+check "opds.example" right of "Server URL"
+check "Not Set" #1 right of "Username"
+check "Saved as typed: choose a field to change it." below list
+walk edit-signed pushed fs=fixtures/storage/signed expect="******" : @@"Library Card" @Edit
+check bar "Edit Server" is pushed=yes
+check button "Edit Server" is role=back
+check rule below bar "Edit Server"
+check list is rows=4 selected=0
+check "ann" right of "Username"
+check "******" right of "Password"
+check not "secret" is shown
+walk edited fs=fixtures/storage/saved expect="Shelf" : @@"Paged Catalog" @Edit @"Server Name" type:Shelf @back
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check not "Paged Catalog" is shown
+check "Shelf" below "OPDS Test Catalog"
+check "Dune" below "Shelf"
+check focus is shown
 
 # A catalog's pages: links, then its groups of publications.
-walk catalog pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="Explore (Navigation Feed)" : @"OPDS Test Catalog"
-check bar "OPDS 2.0 Test Catalog" is pushed=yes
-check button "OPDS 2.0 Test Catalog" is role=back
-check rule below bar "OPDS 2.0 Test Catalog"
+walk catalog pushed sizes=480x800,1448x1072 fs=fixtures/storage/new net=fixtures/net skip=text expect="Explore (Navigation Feed)" : @"OPDS Test Catalog"
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
 check list is shown
 check group is shown
 check badge "Free" #1 is state=todo
 check badge is shown
-walk catalog-by-keys pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="Explore (Navigation Feed)" : c
-check bar "OPDS 2.0 Test Catalog" is pushed=yes
-check button "OPDS 2.0 Test Catalog" is role=back
-check rule below bar "OPDS 2.0 Test Catalog"
+walk catalog-by-keys pushed sizes=480x800,1448x1072 fs=fixtures/storage/new net=fixtures/net skip=text expect="Explore (Navigation Feed)" : c
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
+check list is shown
+check group is shown
+check badge is shown
+# In landscape the page's links fill the screen and its group is below the
+# fold, where nothing is drawn or reported: the walks above run at the other
+# sizes, and this one goes down to the group's first book by keys.
+walk catalog-landscape pushed sizes=800x480 fs=fixtures/storage/new net=fixtures/net skip=text expect="French Classics" : c n n n n n n n n n n
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
+check list is shown
+check group "French Classics" is shown
+check group "French Classics" below list
+check focus inside group "French Classics"
+check badge "Free" #1 is state=todo
+check badge is shown
+# Swiped down a page, and down and back up to the top: each group's books
+# stay in their own places, none drawn over another's. The page's first two
+# books stand in a lazy stack of their own above French Classics; scrolled
+# out of sight above, frame after frame, they once came back lower each
+# time, over the group's books. Portrait only: at 1448x1072 the page fits.
+walk catalog-scrolled pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="English Classics" : @"OPDS Test Catalog" ^
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
+check "Le Rouge et le Noir" below rule
+check "Le Rouge et le Noir" above "Gaston Leroux"
+check focus is shown
+check "Gaston Leroux" inside focus
+check list #1 inside group "French Classics"
+check group "More Navigation" below list #1
+check list #2 inside group "More Navigation"
+check group "English Classics" below group "More Navigation"
+check badge "Free" #1 is state=todo
+check badge is shown
+walk catalog-scrolled-back pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Eight Link" : @"OPDS Test Catalog" ^ ^ v
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
+check list is shown
+check "Moby-Dick" below list
+check "Moby-Dick" above group "French Classics"
+check "Le Mystère de la chambre jaune" #1 above group "French Classics"
+check "Voyage au centre de la Terre" inside group "French Classics"
+check focus inside group "French Classics"
+check "Le Rouge et le Noir" inside focus
+check badge "Free" #1 is state=todo
+check badge is shown
+# The bar says what was opened: Third Link leads to the catalog's first
+# page again, whose own title is the same on every page of it.
+walk third-link pushed sizes=480x800,1448x1072 fs=fixtures/storage/new net=fixtures/net skip=text expect="Explore (Navigation Feed)" : @"OPDS Test Catalog" @"Third Link"
+check bar "Third Link" is pushed=yes
+check button "Third Link" is role=back
+check rule below bar "Third Link"
 check list is shown
 check group is shown
 check badge is shown
 walk navigation pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="Categories (404)" : @"OPDS Test Catalog" @"Explore (Navigation Feed)"
-check bar "OPDS 2.0 Test Navigation" is pushed=yes
-check button "OPDS 2.0 Test Navigation" is role=back
-check rule below bar "OPDS 2.0 Test Navigation"
+check bar "Explore (Navigation Feed)" is pushed=yes
+check button "Explore (Navigation Feed)" is role=back
+check rule below bar "Explore (Navigation Feed)"
 check list is rows=5
 check list below rule
 check "Choose a book to see it, or a link to open it." below list
-walk navigation-back pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="French Books (Publications Feed)" : @"OPDS Test Catalog" @"Explore (Navigation Feed)" @back
-check bar "OPDS 2.0 Test Catalog" is pushed=yes
-check button "OPDS 2.0 Test Catalog" is role=back
-check rule below bar "OPDS 2.0 Test Catalog"
+walk navigation-back pushed sizes=480x800,1448x1072 fs=fixtures/storage/new net=fixtures/net skip=text expect="French Books (Publications Feed)" : @"OPDS Test Catalog" @"Explore (Navigation Feed)" @back
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
 check list is shown
 check group is shown
 check badge is shown
-walk navigation-back-key pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="French Books (Publications Feed)" : @"OPDS Test Catalog" @"Explore (Navigation Feed)" b
-check bar "OPDS 2.0 Test Catalog" is pushed=yes
-check button "OPDS 2.0 Test Catalog" is role=back
-check rule below bar "OPDS 2.0 Test Catalog"
+walk navigation-back-key pushed sizes=480x800,1448x1072 fs=fixtures/storage/new net=fixtures/net skip=text expect="French Books (Publications Feed)" : @"OPDS Test Catalog" @"Explore (Navigation Feed)" b
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
 check list is shown
 check group is shown
 check badge is shown
-walk catalog-back fs=fixtures/storage/new net=fixtures/net skip=text expect="Choose a catalog to browse it." : @"OPDS Test Catalog" b
-check bar "Catalogs" is pushed=no detail="1 catalog"
-check rule below bar "Catalogs"
-check list is rows=1
-check button "Add Catalog" is style=bordered
-check button "Remove" is style=bordered
+walk catalog-back fs=fixtures/storage/new net=fixtures/net skip=text expect="Hold a server for its options." : @"OPDS Test Catalog" b
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check "OPDS Test Catalog" inside focus
+# In landscape the list shows its first servers only: empty, sign-in and
+# saved-back tap theirs at the other sizes, and their by-keys walks reach
+# them in landscape too.
+# The list lets go of every catalog but the one opened while it is covered:
+# Back reads the whole list again, in its order.
+walk saved-back sizes=480x800,1448x1072 fs=fixtures/storage/saved net=fixtures/net expect="Hold a server for its options." : @"Empty Shelf" b
+check bar "Servers" is pushed=no
+check button is shown
+check "Empty Shelf" below "Paged Catalog"
+check "Empty Shelf" inside focus
+check rule below bar "Servers"
+check button "Add Server" is style=icon
 walk publications pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="Multiple Authors" : @"OPDS Test Catalog" @"French Books (Publications Feed)"
-check bar "OPDS 2.0 Test Publications" is pushed=yes
-check button "OPDS 2.0 Test Publications" is role=back
-check rule below bar "OPDS 2.0 Test Publications"
+check bar "French Books (Publications Feed)" is pushed=yes
+check button "French Books (Publications Feed)" is role=back
+check rule below bar "French Books (Publications Feed)"
 check focus is shown
 check badge "Free" #1 is state=todo
 check badge is shown
-walk paged pushed fs=fixtures/storage/saved net=fixtures/net expect="Second Book" : @"Paged Catalog"
+# A feed of two pages chained by rel=next is one list: its second page is
+# read onto it as the reader nears the end (here at once: the list is
+# short), with no Previous or Next.
+walk paged pushed fs=fixtures/storage/saved net=fixtures/net expect="Third Book" : @"Paged Catalog"
 check bar "Paged Catalog" is pushed=yes
 check button "Paged Catalog" is role=back
 check rule below bar "Paged Catalog"
-check button "Search" is style=bordered
-check button "Next" is style=bordered
-check button "Search" left of button "Next"
+check not button "Next" is shown
 check not button "Previous" is shown
 check focus is shown
 check badge "Free" is state=todo
 check badge "Not Here" is state=wrong
+check badge "Borrow" is state=todo
 check badge "Free" right of "First Book"
 check "First Book" above "Second Book"
-walk paged-next pushed fs=fixtures/storage/saved net=fixtures/net expect="Third Book" : @"Paged Catalog" @Next
-check bar "Paged Catalog" is pushed=yes
-check button "Paged Catalog" is role=back
-check rule below bar "Paged Catalog"
-check button "Previous" is style=bordered
-check not button "Next" is shown
-check focus is shown
+check "Second Book" above "Third Book"
+# A book of the second page opens from that page's document.
+walk paged-third pushed fs=fixtures/storage/saved net=fixtures/net expect="Third Book" : @"Paged Catalog" @"Third Book"
+check bar "Third Book" is pushed=yes
+check button "Third Book" is role=back
+check rule below bar "Third Book"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check button "Borrow" is style=prominent
+# A book with one subject, which links nowhere: a label, under the facts.
+walk tags-one pushed fs=fixtures/storage/saved net=fixtures/net expect="Ben Author, Cy Author" : @"Paged Catalog" @"Second Book"
+check bar "Second Book" is pushed=yes
+check button "Second Book" is role=back
+check rule below bar "Second Book"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
 check badge "Not Here" is state=wrong
-walk paged-previous pushed fs=fixtures/storage/saved net=fixtures/net expect="First Book" : @"Paged Catalog" @Next @Previous
-check bar "Paged Catalog" is pushed=yes
-check button "Paged Catalog" is role=back
-check rule below bar "Paged Catalog"
-check button "Search" is style=bordered
-check button "Next" is style=bordered
-check not button "Previous" is shown
-check focus is shown
-check badge "Free" is state=todo
-check badge "Not Here" is state=wrong
-walk search pushed fs=fixtures/storage/saved net=fixtures/net expect="Voyage au centre de la Terre" : @"Paged Catalog" @Search type:verne
-check bar "Search: verne" is pushed=yes
-check button "Search: verne" is role=back
-check rule below bar "Search: verne"
-check focus is shown
-check badge "Free" is state=todo
-walk empty pushed fs=fixtures/storage/saved net=fixtures/net expect="Nothing Here" : @"Empty Shelf"
+check tag "Poetry" is cut=no
+check tag "Poetry" below image "Cover"
+check tag "Poetry" inside pages
+# A subject too long for the line at 480x800 ends in an ellipsis, its
+# capsule as wide as the line; wider screens show it whole.
+walk tags-long pushed sizes=480x800 fs=fixtures/storage/saved net=fixtures/net expect="Ann Author" : @"Paged Catalog" @"First Book"
+check bar "First Book" is pushed=yes
+check button "First Book" is role=back
+check rule below bar "First Book"
+check pages below rule
+check image "Cover picture" inside pages
+check button "More Info" is style=bordered
+check button "Download" is style=prominent
+check tag "FICTION / Science Fiction / Military / Space Opera / Alien Contact / Galactic Empire" is cut=yes
+check tag "FICTION / Science Fiction / Military / Space Opera / Alien Contact / Galactic Empire" inside pages
+check tag "FICTION / Science Fiction / Military / Space Opera / Alien Contact / Galactic Empire" below image "Cover picture"
+walk tags-long-wide pushed sizes=800x480,1448x1072 fs=fixtures/storage/saved net=fixtures/net expect="Ann Author" : @"Paged Catalog" @"First Book"
+check bar "First Book" is pushed=yes
+check button "First Book" is role=back
+check rule below bar "First Book"
+check pages below rule
+check image "Cover picture" inside pages
+check button "More Info" is style=bordered
+check button "Download" is style=prominent
+check tag "FICTION / Science Fiction / Military / Space Opera / Alien Contact / Galactic Empire" is cut=no
+check tag "FICTION / Science Fiction / Military / Space Opera / Alien Contact / Galactic Empire" inside pages
+check tag "FICTION / Science Fiction / Military / Space Opera / Alien Contact / Galactic Empire" below image "Cover picture"
+walk empty pushed sizes=480x800,1448x1072 fs=fixtures/storage/saved net=fixtures/net expect="Nothing Here" : @"Empty Shelf"
 check bar "Empty Shelf" is pushed=yes
 check button "Empty Shelf" is role=back
 check rule below bar "Empty Shelf"
@@ -191,11 +423,105 @@ check empty "Nothing Here" is shown
 check empty "Nothing Here" below rule
 
 # A page that could not be shown, and why.
-walk sign-in pushed fs=fixtures/storage/saved net=fixtures/net expect="Needs Sign-In" : @"Library Card"
+walk sign-in pushed sizes=480x800,1448x1072 fs=fixtures/storage/saved net=fixtures/net expect="Needs Sign-In" : @"Library Card"
 check bar "Library Card" is pushed=yes
 check button "Library Card" is role=back
 check rule below bar "Library Card"
 check empty "Needs Sign-In" is shown
+check not button "Retry" is shown
+check button "Edit Server" is style=prominent
+check button "Edit Server" inside empty "Needs Sign-In"
+# Signing in (fixtures/storage/signed): a catalog's requests to its own
+# origin carry "Authorization: Basic" from its saved user name and
+# password; private.json (and -2, -3) answers 401 without the right one
+# (its .require), forbidden.json 403. A refused sign-in offers Edit Server, and Back from it
+# opens the page again as the server is saved now.
+walk signed-in pushed sizes=480x800,1448x1072 fs=fixtures/storage/signed net=fixtures/net expect="Paged Books" : @Members
+check bar "Members" is pushed=yes
+check button "Members" is role=back
+check rule below bar "Members"
+check list is rows=2
+check "Dune" below "Paged Books"
+walk signed-in-by-keys pushed board=buttons fs=fixtures/storage/signed net=fixtures/net expect="Paged Books" : n n c
+check bar "Members" is pushed=yes
+check button "Members" is role=back
+check rule below bar "Members"
+check list is rows=2 selected=0
+walk signed-in-deeper pushed sizes=480x800,1448x1072 fs=fixtures/storage/signed net=fixtures/net expect="Second Book" : @Members @"Paged Books"
+check bar "Paged Books" is pushed=yes
+check button "Paged Books" is role=back
+check rule below bar "Paged Books"
+check not button "Next" is shown
+check badge is shown
+check focus is shown
+walk wrong-password pushed sizes=480x800,1448x1072 fs=fixtures/storage/signed net=fixtures/net expect="Wrong username or password." : @"Wrong Password"
+check bar "Wrong Password" is pushed=yes
+check button "Wrong Password" is role=back
+check rule below bar "Wrong Password"
+check empty "Could Not Sign In" is shown
+check not button "Retry" is shown
+check button "Edit Server" is style=prominent
+check button "Edit Server" inside empty "Could Not Sign In"
+walk wrong-password-edit pushed sizes=480x800,1448x1072 fs=fixtures/storage/signed net=fixtures/net expect="******" : @"Wrong Password" @"Edit Server"
+check bar "Edit Server" is pushed=yes
+check button "Edit Server" is role=back
+check rule below bar "Edit Server"
+check list is rows=4
+check "Wrong Password" right of "Server Name"
+check "ann" right of "Username"
+walk wrong-password-fixed pushed sizes=480x800,1448x1072 fs=fixtures/storage/signed net=fixtures/net expect="Paged Books" : @"Wrong Password" @"Edit Server" @Password type:secret @back
+check bar "Wrong Password" is pushed=yes
+check button "Wrong Password" is role=back
+check rule below bar "Wrong Password"
+check list is rows=2
+check not empty is shown
+walk wrong-password-by-keys pushed board=buttons fs=fixtures/storage/signed net=fixtures/net expect="Wrong username or password." : n n n c
+check bar "Wrong Password" is pushed=yes
+check button "Wrong Password" is role=back
+check rule below bar "Wrong Password"
+check empty "Could Not Sign In" is shown
+check button "Edit Server" is style=prominent focused=yes
+walk needs-sign-in pushed sizes=480x800,1448x1072 fs=fixtures/storage/signed net=fixtures/net expect="Needs Sign-In" : @"Members Only"
+check bar "Members Only" is pushed=yes
+check button "Members Only" is role=back
+check rule below bar "Members Only"
+check empty "Needs Sign-In" is shown
+check not button "Retry" is shown
+check button "Edit Server" is style=prominent
+check button "Edit Server" inside empty "Needs Sign-In"
+walk refused pushed sizes=480x800,1448x1072 fs=fixtures/storage/signed net=fixtures/net expect="This server refused access." : @Closed
+check bar "Closed" is pushed=yes
+check button "Closed" is role=back
+check rule below bar "Closed"
+check empty "Access Refused" is shown
+check not button "Retry" is shown
+check not button "Edit Server" is shown
+# Calibre serves OPDS 2 only to a request that asks for it: a feed asks
+# with "Accept: application/opds+json", a publication's own document with
+# the publication type first (fixtures/net/calibre.example: each answers
+# 401 without its Accept line). Every request goes through
+# dsn_http_request_to_sd, which keeps the answer's head: a signed request
+# answered 400 asks for a sign-in the app cannot make (Calibre set to
+# Digest), and says so.
+walk calibre pushed fs=fixtures/storage/calibre net=fixtures/net expect="Frankenstein" : @Calibre
+check bar "Calibre" is pushed=yes
+check button "Calibre" is role=back
+check rule below bar "Calibre"
+check focus is shown
+check badge is shown
+walk calibre-document pushed fs=fixtures/storage/calibre net=fixtures/net expect="1818" : @Calibre @Frankenstein @Download
+check bar "Frankenstein" is pushed=yes
+check button "Frankenstein" is role=back
+check rule below bar "Frankenstein"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check button "Download" is style=prominent
+walk sign-in-not-supported pushed fs=fixtures/storage/calibre net=fixtures/net expect="This server asks for a sign-in method" : @"Calibre Digest"
+check bar "Calibre Digest" is pushed=yes
+check button "Calibre Digest" is role=back
+check rule below bar "Calibre Digest"
+check empty "Sign-In Not Supported" is shown
 check not button "Retry" is shown
 walk not-opds pushed fs=fixtures/storage/saved net=fixtures/net skip=text expect="Not an OPDS Catalog" : n n n n n n n c
 check bar "Old Catalog" is pushed=yes
@@ -203,7 +529,7 @@ check button "Old Catalog" is role=back
 check rule below bar "Old Catalog"
 check empty "Not an OPDS Catalog" is shown
 check not button "Retry" is shown
-walk broken pushed fs=fixtures/storage/saved net=fixtures/net expect="Could Not Read" : @"Broken Page"
+walk broken pushed fs=fixtures/storage/saved net=fixtures/net skip=text expect="Could Not Read" : n n n n n n c
 check bar "Broken Page" is pushed=yes
 check button "Broken Page" is role=back
 check rule below bar "Broken Page"
@@ -231,52 +557,54 @@ check bar "Moby-Dick" is pushed=yes
 check button "Moby-Dick" is role=back
 check rule below bar "Moby-Dick"
 check pages below rule
-check image "Cover" left of "Herman Melville"
-check image "Cover" inside pages
+check image "Cover picture" left of "Herman Melville"
+check image "Cover picture" inside pages
 check button "" #1 left of button "" #2
 check button "" #2 inside pages
-check button "" #2 is focused=yes
-check button "Download" is style=prominent
+check button "Download" is style=prominent focused=yes
 check button "More Info" is style=bordered
 check button "More Info" left of button "Download"
 check button "Download" in one row with button "More Info"
 check button "Download" below pages
 check not badge is shown
+check not tag is shown
 walk book-large pushed sizes=1448x1072 fs=fixtures/storage/new net=fixtures/net skip=text expect="Herman Melville" : c n n n n n n n n c
 check bar "Moby-Dick" is pushed=yes
 check button "Moby-Dick" is role=back
 check rule below bar "Moby-Dick"
 check pages below rule
-check image "Cover" left of "Herman Melville"
+check image "Cover picture" left of "Herman Melville"
 check not button "" is shown
 check button "Download" is style=prominent
 check button "More Info" is style=bordered
 check button "More Info" left of button "Download"
 check not badge is shown
+check not tag is shown
 walk book-by-touch pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Herman Melville" : @"OPDS Test Catalog" @Moby-Dick
 check bar "Moby-Dick" is pushed=yes
 check button "Moby-Dick" is role=back
 check rule below bar "Moby-Dick"
 check pages below rule
-check image "Cover" left of "Herman Melville"
+check image "Cover picture" left of "Herman Melville"
 check button "" #1 left of button "" #2
 check button "Download" is style=prominent
 check button "More Info" is style=bordered
+check not tag is shown
 walk book-page-2 pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text : c n n n n n n n n c <
 check bar "Moby-Dick" is pushed=yes
 check button "Moby-Dick" is role=back
 check rule below bar "Moby-Dick"
 check pages below rule
-check not image "Cover" is shown
+check not image "Cover picture" is shown
 check button "" #1 left of button "" #2
 check button "Download" is style=prominent
 check button "More Info" is style=bordered
-walk book-page-2-by-keys pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text : c n n n n n n n n c c
+walk book-page-2-by-keys pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text : c n n n n n n n n c p p c
 check bar "Moby-Dick" is pushed=yes
 check button "Moby-Dick" is role=back
 check rule below bar "Moby-Dick"
 check pages below rule
-check not image "Cover" is shown
+check not image "Cover picture" is shown
 check button "" #1 left of button "" #2
 check button "Download" is style=prominent
 check button "More Info" is style=bordered
@@ -287,18 +615,188 @@ check rule below bar "Moby-Dick"
 check pages below rule
 check badge "Downloaded" is state=done
 check badge "Downloaded" below "Herman Melville"
-check image "Cover" left of badge "Downloaded"
+check image "Cover picture" left of badge "Downloaded"
 check button "" #1 left of button "" #2
-check button "Read" is style=prominent
+check button "Read" is style=prominent focused=yes
 check button "More Info" is style=bordered
 check not button "Download" is shown
+# A book downloads while the app runs on: a popup says which, with a bar,
+# over the screen, which stays as it was; Back is the way out. The bar's
+# network sign is up meanwhile.
+# Its server goes silent at 30 of 73 bytes here
+# (fixtures/net/test.opds.io/assets/chambrejaune/file.epub.stall), so the
+# walk ends on the popup, the bar at 41 %.
+walk downloading pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text expect="Downloading Le Mystère de la cha…" : c n n n n n n n n n c @Download
+check bar "Le Mystère de la chambre jaune" is pushed=yes
+check button "Le Mystère de la chambre jaune" is role=back
+check rule below bar "Le Mystère de la chambre jaune"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check button "More Info" left of button "Download"
+check button "Download" is style=prominent focused=yes
+check progress "Network" is shown
+check popup "Downloading Le Mystère de la cha…" is progress=41
+check popup "Downloading Le Mystère de la cha…" below rule
+check not button "Cancel" is shown
+# A tap on the screen meanwhile starts nothing, More Info included: the
+# download runs on, its popup up.
+walk downloading-tap pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Downloading Le Mystère de la cha…" : c n n n n n n n n n c @Download @"More Info"
+check bar "Le Mystère de la chambre jaune" is pushed=yes
+check button "Le Mystère de la chambre jaune" is role=back
+check rule below bar "Le Mystère de la chambre jaune"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check button "Download" is style=prominent
+check progress "Network" is shown
+check popup "Downloading Le Mystère de la cha…" is progress=41
+# Back leaves the book in one press while it downloads, and stops it: the
+# catalog shows, its row on the book, the network sign down.
+walk downloading-back pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Le Mystère de la chambre jaune" : c n n n n n n n n n c @Download b
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
+check list is shown
+check group "French Classics" below list
+check focus below list
+check "Le Mystère de la chambre jaune" #1 inside focus
+check badge "Free" #1 is state=todo
+check badge is shown
+check not popup is shown
+check not progress "Network" is shown
+# So does the bar's back arrow, the Back key drawn, on touch.
+walk downloading-arrow pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Le Mystère de la chambre jaune" : c n n n n n n n n n c @Download @back
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
+check list is shown
+check group "French Classics" below list
+check focus below list
+check "Le Mystère de la chambre jaune" #1 inside focus
+check badge "Free" #1 is state=todo
+check badge is shown
+check not popup is shown
+check not progress "Network" is shown
+# Stopped, nothing is kept: the book opened again offers Download.
+walk downloading-back-again pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text expect="Download" : c n n n n n n n n n c @Download b c
+check bar "Le Mystère de la chambre jaune" is pushed=yes
+check button "Le Mystère de la chambre jaune" is role=back
+check rule below bar "Le Mystère de la chambre jaune"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check button "More Info" left of button "Download"
+check button "Download" is style=prominent focused=yes
+check not badge is shown
+check not popup is shown
+# A server that gives no size: no bar, "Loading" alone
+# (centredelaterre/file.epub.headers says chunked; it goes silent at once).
+walk downloading-no-size pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Loading" : c n n n n n n n n n n c @Download
+check bar "Voyage au centre de la Terre" is pushed=yes
+check button "Voyage au centre de la Terre" is role=back
+check rule below bar "Voyage au centre de la Terre"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check button "Download" is style=prominent
+check progress "Network" is shown
+check popup "Loading" is shown
+check not popup "Loading" is progress=0
+check not button "Cancel" is shown
+check tag "Science Fiction" inside pages
+check tag "Action & Aventure" right of tag "Science Fiction"
+# More Info and a feed page wait on their server, as ever: the app's own
+# short popup stays up, with no bar, while it is silent (the board draws
+# nothing of its own), and Back stops it.
+walk more-info-silent pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Looking Up" : c n n n n n n n n n c @"More Info"
+check popup "Looking Up" is shown
+check not button "Cancel" is shown
+walk feed-silent sizes=480x800 fs=fixtures/storage/silent net=fixtures/net expect="Opening Silent Server" : @"Silent Server"
+check popup "Opening Silent Server" is shown
+check not button "Cancel" is shown
+# Back stops it: the servers show again, as they were.
+walk feed-silent-back sizes=480x800 fs=fixtures/storage/silent net=fixtures/net expect="Silent Server" : @"Silent Server" b
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check focus is shown
+check "Silent Server" inside focus
+check "silent.example" below "Silent Server"
+check "Hold a server for its options." below focus
+check not popup is shown
+check not progress "Network" is shown
+# A cover is fetched once the book's screen shows. While it comes, the
+# closed book has a ring over it and the bar the network sign; no frame
+# runs meanwhile, so a walk sees the picture that came, and no ring.
+walk cover-fetched pushed fs=fixtures/storage/coming net=fixtures/net expect="Jules Verne" : @Nautilus
+check bar "Nautilus" is pushed=yes
+check button "Nautilus" is role=back
+check rule below bar "Nautilus"
+check pages below rule
+check image "Cover picture" inside pages
+check not image "Cover" is shown
+check tag "Adventure" inside pages
+check button "More Info" is style=bordered
+check not progress is shown
+check button "Download" is style=prominent
+# Download with the cover shown: the book is saved, and the cover stays.
+walk cover-download pushed fs=fixtures/storage/coming net=fixtures/net expect="Read" : @Nautilus @Download
+check bar "Nautilus" is pushed=yes
+check button "Nautilus" is role=back
+check rule below bar "Nautilus"
+check pages below rule
+check image "Cover picture" inside pages
+check tag "Adventure" inside pages
+check button "More Info" is style=bordered
+check not progress is shown
+check button "Read" is style=prominent
+check badge "Downloaded" is shown
+# Back from More Info, the cover is still there: it is fetched once.
+walk cover-more-info-back pushed fs=fixtures/storage/coming net=fixtures/net expect="Jules Verne" : @Nautilus @"More Info" b
+check bar "Nautilus" is pushed=yes
+check button "Nautilus" is role=back
+check rule below bar "Nautilus"
+check pages below rule
+check image "Cover picture" inside pages
+check tag "Adventure" inside pages
+check button "More Info" is style=bordered
+check not progress is shown
+check button "Download" is style=prominent
+walk cover-tag pushed fs=fixtures/storage/coming net=fixtures/net expect="Hyperion" : @Nautilus @Adventure
+check bar "Adventure" is pushed=yes
+check button "Adventure" is role=back
+check rule below bar "Adventure"
+check badge "Buy" is state=todo
+check focus below rule
+check not progress "Network" is shown
+walk cover-back fs=fixtures/storage/coming net=fixtures/net expect="Robur" : @Nautilus b
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check "Robur" below "Nautilus"
+check focus is shown
+check "Nautilus" inside focus
+check button "Add Server" is style=icon
+check not progress "Network" is shown
+# Robur's cover is not on the server: the closed book stays, with no ring.
+walk cover-lost pushed fs=fixtures/storage/coming net=fixtures/net expect="Jules Verne" : @Robur
+check bar "Robur" is pushed=yes
+check button "Robur" is role=back
+check rule below bar "Robur"
+check pages below rule
+check image "Cover" inside pages
+check not image "Cover picture" is shown
+check tag "Adventure" inside pages
+check button "More Info" is style=bordered
+check button "Download" is style=prominent
+check not progress is shown
 walk read pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text expect="Downloaded" : c n n n n n n n n c @Download @Read
 check bar "Moby-Dick" is pushed=yes
 check button "Moby-Dick" is role=back
 check rule below bar "Moby-Dick"
 check pages below rule
 check badge "Downloaded" is state=done
-check image "Cover" left of badge "Downloaded"
+check image "Cover picture" left of badge "Downloaded"
 check button "" #1 left of button "" #2
 check button "Read" is style=prominent
 check button "More Info" is style=bordered
@@ -308,26 +806,187 @@ check button "Moby-Dick" is role=back
 check rule below bar "Moby-Dick"
 check pages below rule
 check badge "Downloaded" is state=done
-check image "Cover" left of badge "Downloaded"
+check image "Cover picture" left of badge "Downloaded"
 check button "" #1 left of button "" #2
 check button "Read" is style=prominent
 check button "More Info" is style=bordered
-walk not-here pushed sizes=480x800,1448x1072 fs=fixtures/storage/saved net=fixtures/net expect="Frank Herbert" : @Dune
+# In the feed, a free book on the card already says Downloaded, solid, in
+# place of Free: as the page is read, and as the list shows again after it
+# was downloaded from its screen.
+walk feed-downloaded pushed sizes=480x800,1448x1072 fs=fixtures/storage/downloaded net=fixtures/net skip=text expect="Downloaded" : c n n n n n n n n
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
+check list is shown
+check group is shown
+check badge "Downloaded" is state=done
+check badge "Downloaded" inside focus
+check badge "Free" #1 is state=todo
+check badge is shown
+walk download-back pushed sizes=480x800,1448x1072 fs=fixtures/storage/new net=fixtures/net skip=text expect="Downloaded" : c n n n n n n n n c @Download b
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
+check list is shown
+check group is shown
+check badge "Downloaded" is state=done
+check badge "Downloaded" inside focus
+check badge "Free" #1 is state=todo
+check badge is shown
+# Its subjects, under the cover: seven tags, which wrap to a second line at
+# 480x800 and not at 1448x1072; in landscape they do not fit under the cover
+# and open the second page. Two link to feeds of their own and are controls,
+# reached from More Info, which the book still opens on; the rest are labels.
+walk dune-buy pushed sizes=480x800 fs=fixtures/storage/saved net=fixtures/net expect="Frank Herbert" : @Dune
 check bar "Dune" is pushed=yes
 check button "Dune" is role=back
 check rule below bar "Dune"
 check pages below rule
-check badge "Not Here" is state=wrong
-check image "Cover" left of badge "Not Here"
+check "Price" left of "9.99 USD"
+check image "Cover" left of "Price"
 check not button "" is shown
 check button "More Info" is style=bordered
+check button "Buy" is style=prominent focused=yes
 check not button "Download" is shown
-walk book-back fs=fixtures/storage/saved net=fixtures/net expect="Choose a catalog to browse it." : @Dune b
-check bar "Catalogs" is pushed=no detail="8 catalogs"
-check rule below bar "Catalogs"
-check list is rows=8
-check button "Add Catalog" is style=bordered
-check button "Remove" is style=bordered
+check tag "Science Fiction" is cut=no focused=no
+check tag "Space Opera" is cut=no focused=no
+check tag "Classics" is cut=no
+check tag "Ecology" is cut=no
+check tag "Politics" is cut=no
+check tag "Religion" is cut=no
+check tag "Desert Planets" is cut=no
+check tag "Science Fiction" below image "Cover"
+check tag "Science Fiction" inside pages
+check tag "Science Fiction" left of tag "Classics"
+check tag "Classics" in one row with tag "Science Fiction"
+check tag "Religion" below tag "Science Fiction"
+check tag "Religion" aligned left with tag "Science Fiction"
+check tag "Desert Planets" in one row with tag "Religion"
+walk dune-buy-landscape pushed sizes=800x480 fs=fixtures/storage/saved net=fixtures/net expect="On the desert planet Arrakis…" : @Dune <
+check bar "Dune" is pushed=yes
+check button "Dune" is role=back
+check rule below bar "Dune"
+check pages below rule
+check not image "Cover" is shown
+check button "" #1 left of button "" #2
+check button "More Info" is style=bordered
+check button "Buy" is style=prominent
+check tag "Science Fiction" is cut=no
+check tag "Space Opera" is cut=no
+check tag "Classics" is cut=no
+check tag "Ecology" is cut=no
+check tag "Politics" is cut=no
+check tag "Religion" is cut=no
+check tag "Desert Planets" is cut=no
+check tag "Science Fiction" inside pages
+check tag "Science Fiction" above "On the desert planet Arrakis…"
+check tag "Desert Planets" in one row with tag "Science Fiction"
+check tag "Desert Planets" right of tag "Religion"
+walk dune-buy-large pushed sizes=1448x1072 fs=fixtures/storage/saved net=fixtures/net expect="Frank Herbert" : @Dune
+check bar "Dune" is pushed=yes
+check button "Dune" is role=back
+check rule below bar "Dune"
+check pages below rule
+check "Price" left of "9.99 USD"
+check image "Cover" left of "Price"
+check not button "" is shown
+check button "More Info" is style=bordered
+check button "Buy" is style=prominent focused=yes
+check not button "Download" is shown
+check tag "Science Fiction" is cut=no focused=no
+check tag "Space Opera" is cut=no focused=no
+check tag "Classics" is cut=no
+check tag "Ecology" is cut=no
+check tag "Politics" is cut=no
+check tag "Religion" is cut=no
+check tag "Desert Planets" is cut=no
+check tag "Science Fiction" below image "Cover"
+check tag "Science Fiction" inside pages
+check tag "Science Fiction" left of tag "Classics"
+check tag "Classics" in one row with tag "Science Fiction"
+check tag "Desert Planets" in one row with tag "Science Fiction"
+check tag "Desert Planets" right of tag "Religion"
+# A tag that links opens its feed, titled with the tag whatever the feed
+# calls itself; Back returns to the book with that tag focused, as a tap
+# selects what it acts on.
+walk subject pushed sizes=480x800 fs=fixtures/storage/saved net=fixtures/net expect="Hyperion" : @Dune @"Space Opera"
+check bar "Space Opera" is pushed=yes
+check button "Space Opera" is role=back
+check rule below bar "Space Opera"
+check not "Subject: FBFIC028040" is shown
+check "Hyperion" below rule
+check badge "Buy" is state=todo
+check focus is shown
+walk subject-back pushed sizes=480x800 fs=fixtures/storage/saved net=fixtures/net expect="Frank Herbert" : @Dune @"Space Opera" @back
+check bar "Dune" is pushed=yes
+check button "Dune" is role=back
+check rule below bar "Dune"
+check pages below rule
+check "Price" left of "9.99 USD"
+check image "Cover" left of "Price"
+check not button "" is shown
+check button "More Info" is style=bordered focused=no
+check button "Buy" is style=prominent
+check not button "Download" is shown
+check tag "Science Fiction" is cut=no focused=no
+check tag "Space Opera" is cut=no focused=yes
+check tag "Classics" is cut=no
+check tag "Ecology" is cut=no
+check tag "Politics" is cut=no
+check tag "Religion" is cut=no
+check tag "Desert Planets" is cut=no
+check tag "Science Fiction" below image "Cover"
+check tag "Science Fiction" inside pages
+check tag "Science Fiction" left of tag "Classics"
+check tag "Classics" in one row with tag "Science Fiction"
+# Covers: the image picked for the cover's box is fetched, fitted inside it
+# and centred; one that cannot be had or read leaves the drawn placeholder.
+# Moby-Dick's is a JPEG (the walks above); First Book's a PNG; Second
+# Book's file is not an image; Dune's is not on the network (dune-buy).
+walk cover-png pushed sizes=480x800 fs=fixtures/storage/saved net=fixtures/net expect="Ann Author" : @"Paged Catalog" @"First Book"
+check bar "First Book" is pushed=yes
+check button "First Book" is role=back
+check rule below bar "First Book"
+check pages below rule
+check image "Cover picture" left of "Ann Author"
+check image "Cover picture" inside pages
+check tag "FICTION / Science Fiction / Military / Space Opera / Alien Contact / Galactic Empire" below image "Cover picture"
+check button "More Info" left of button "Download"
+check button "Download" is style=prominent
+check not image "Cover" is shown
+walk cover-png-by-keys pushed sizes=480x800,800x480 fs=fixtures/storage/saved net=fixtures/net expect="Ann Author" : n c c
+check bar "First Book" is pushed=yes
+check button "First Book" is role=back
+check rule below bar "First Book"
+check pages below rule
+check image "Cover picture" left of "Ann Author"
+check image "Cover picture" inside pages
+check tag "FICTION / Science Fiction / Military / Space Opera / Alien Contact / Galactic Empire" below image "Cover picture"
+check button "More Info" left of button "Download"
+check button "Download" is style=prominent
+walk cover-broken pushed sizes=480x800 fs=fixtures/storage/saved net=fixtures/net expect="Ben Author" : @"Paged Catalog" @"Second Book"
+check bar "Second Book" is pushed=yes
+check button "Second Book" is role=back
+check rule below bar "Second Book"
+check pages below rule
+check image "Cover" inside pages
+check badge "Not Here" is state=wrong
+check button "More Info" is style=bordered
+check not image "Cover picture" is shown
+walk cover-broken-by-keys pushed sizes=480x800 fs=fixtures/storage/saved net=fixtures/net expect="Ben Author" : n c n c
+check bar "Second Book" is pushed=yes
+check button "Second Book" is role=back
+check rule below bar "Second Book"
+check pages below rule
+check image "Cover" inside pages
+check badge "Not Here" is state=wrong
+check button "More Info" is style=bordered
+check not image "Cover picture" is shown
+walk book-back fs=fixtures/storage/saved net=fixtures/net expect="Hold a server for its options." : @Dune b
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button is shown
+check button "Add Server" is style=icon
 walk more-info pushed sizes=480x800,1448x1072 fs=fixtures/storage/saved net=fixtures/net expect="9780441013593" : @Dune @"More Info"
 check bar "More Info" is pushed=yes
 check button "More Info" is role=back
@@ -353,22 +1012,408 @@ check button "Retry" is style=prominent
 # it shows again; deep walks ten levels down (past the eight levels with
 # files of their own, so Back to level 8 fetches its page again) and back.
 walk deep pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="French Books (Publications Feed)" : @"OPDS Test Catalog" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" @"Explore (Navigation Feed)" b b b b b b b b b b
-check bar "OPDS 2.0 Test Catalog" is pushed=yes
-check button "OPDS 2.0 Test Catalog" is role=back
-check rule below bar "OPDS 2.0 Test Catalog"
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
 check list is shown
 check group is shown
 check badge is shown
 # The caps (made by a script, see NOTES.md, "Memory"): 16 saved catalogs at
 # the URL and title caps, a page past the row and text caps whose links are
-# at the href cap, and its first book past every cap. dessen::heap! rests on
-# this walk's peak: that book, its More Info, and back to the page.
-walk caps pushed sizes=480x800 fs=fixtures/storage/caps net=fixtures/net skip=text expect="This page has more than the reader keeps: these are the first." : c c @"More Info" b b
-check bar "Big" is pushed=yes
-check button "Big" is role=back
-check rule below bar "Big"
-check button "Search" is style=bordered
-check button "Previous" is style=bordered
-check button "Next" is style=bordered
+# at the href cap, and its first book past every cap: its rows are on the
+# card, so a page of them is one list. dessen::heap! rests on this walk's
+# peak: that book, its More Info, and back to the page.
+walk caps pushed sizes=480x800 fs=fixtures/storage/caps net=fixtures/net skip=text expect="Choose a book to see it, or a link to open it." : c c @"More Info" b b
+check bar "Caps ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt" is pushed=yes
+check button "Caps ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt" is role=back
+check rule below bar "Caps ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+check not button "Next" is shown
 check focus is shown
 check badge is shown
+
+# Swipes page a long feed (fixtures/storage/long: 34 links, all kept, in
+# one list that makes its rows as they come into sight). A swipe up shows the page
+# below, the view less a list row; ^ ^ v goes a page down, on to the end, and a page back. On X4 Pro
+# (touch and keys) focus lands on the row wholly in sight nearest the rows
+# the page kept: the topmost going down, the bottommost coming back; on a
+# board with touch alone no focus appears. Keys still step row by row.
+walk long-swiped pushed sizes=480x800 fs=fixtures/storage/long net=fixtures/net skip=text expect="Shelf 17" : @"Long Shelf" ^ ^ v
+check bar "Long Shelf" is pushed=yes
+check button "Long Shelf" is role=back
+check rule below bar "Long Shelf"
+check list is rows=34 selected=18
+walk long-swiped-wide pushed sizes=800x480 fs=fixtures/storage/long net=fixtures/net skip=text expect="Shelf 15" : @"Long Shelf" ^ ^ v
+check bar "Long Shelf" is pushed=yes
+check button "Long Shelf" is role=back
+check rule below bar "Long Shelf"
+check list is rows=34 selected=14
+walk long-swiped-touch pushed sizes=480x800 board=touch fs=fixtures/storage/long net=fixtures/net skip=text expect="Shelf 17" : @"Long Shelf" ^ ^ v
+check bar "Long Shelf" is pushed=yes
+check button "Long Shelf" is role=back
+check rule below bar "Long Shelf"
+check list is rows=34 selected=-1
+walk long-swiped-touch-wide pushed sizes=800x480 board=touch fs=fixtures/storage/long net=fixtures/net skip=text expect="Shelf 15" : @"Long Shelf" ^ ^ v
+check bar "Long Shelf" is pushed=yes
+check button "Long Shelf" is role=back
+check rule below bar "Long Shelf"
+check list is rows=34 selected=-1
+walk long-by-keys pushed sizes=480x800 fs=fixtures/storage/long net=fixtures/net skip=text expect="Shelf 17" : c n n n n n n n n n n n n n n n n
+check bar "Long Shelf" is pushed=yes
+check button "Long Shelf" is role=back
+check rule below bar "Long Shelf"
+check list is rows=34 selected=16
+
+# A page of 40 publications (fixtures/storage/many), all kept: book rows, each a tree of its own, where
+# the long feed above has list rows. It opens, a swipe pages it as it pages
+# links (^ ^ v), five swipes reach its last row, and keys step row by row.
+walk many-books pushed sizes=480x800 fs=fixtures/storage/many net=fixtures/net skip=text expect="Book 10" : @"Many Books"
+check bar "Many Books" is pushed=yes
+check button "Many Books" is role=back
+check rule below bar "Many Books"
+check badge is shown
+check focus is shown
+check "Book 01" inside focus
+walk many-swiped pushed sizes=480x800 fs=fixtures/storage/many net=fixtures/net skip=text expect="Book 18" : @"Many Books" ^ ^ v
+check bar "Many Books" is pushed=yes
+check button "Many Books" is role=back
+check rule below bar "Many Books"
+check badge is shown
+check focus is shown
+check "Book 18" inside focus
+walk many-swiped-wide pushed sizes=800x480 fs=fixtures/storage/many net=fixtures/net skip=text expect="Book 09" : @"Many Books" ^ ^ v
+check bar "Many Books" is pushed=yes
+check button "Many Books" is role=back
+check rule below bar "Many Books"
+check badge is shown
+check focus is shown
+check "Book 09" inside focus
+walk many-swiped-touch pushed sizes=480x800 board=touch fs=fixtures/storage/many net=fixtures/net skip=text expect="Book 18" : @"Many Books" ^ ^ v
+check bar "Many Books" is pushed=yes
+check button "Many Books" is role=back
+check rule below bar "Many Books"
+check badge is shown
+check not focus is shown
+walk many-end pushed sizes=480x800 fs=fixtures/storage/many net=fixtures/net skip=text expect="Book 40" : @"Many Books" ^ ^ ^ ^ ^ ^ ^
+check bar "Many Books" is pushed=yes
+check button "Many Books" is role=back
+check rule below bar "Many Books"
+check badge is shown
+check focus is shown
+check "Book 32" inside focus
+walk many-by-keys pushed sizes=480x800 fs=fixtures/storage/many net=fixtures/net skip=text expect="Book 17" : c n n n n n n n n n n n n n n n n
+check bar "Many Books" is pushed=yes
+check button "Many Books" is role=back
+check rule below bar "Many Books"
+check badge is shown
+check focus is shown
+check "Book 17" inside focus
+
+# By keys alone: X3 and X4 have keys and no touch, so every screen and
+# action above that a walk reaches by taps is reached here by c, b, p and n
+# too. On Servers n goes down the rows, one stop a row (on a board with
+# no touchscreen, Confirm shows a row's options), p from the first row to
+# Add Server in the bar; on Add and Edit Server n goes down the four
+# fields; on a feed page p from the
+# first row goes to the bar; on a book p from the page
+# arrow goes to the footer, its primary button first. (The walks of Add
+# and Edit Server by keys are with theirs, above.)
+# Focus stays on the control that had it: on the row after a server is
+# edited.
+# A tap selects what it acts on, so the walks above that tap end with focus
+# in the same place.
+walk navigation-by-keys pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="Categories (404)" : c c
+check bar "Explore (Navigation Feed)" is pushed=yes
+check button "Explore (Navigation Feed)" is role=back
+check rule below bar "Explore (Navigation Feed)"
+check list is rows=5
+check list below rule
+check "Choose a book to see it, or a link to open it." below list
+walk third-link-by-keys pushed sizes=480x800,1448x1072 fs=fixtures/storage/new net=fixtures/net skip=text expect="Explore (Navigation Feed)" : c n n c
+check bar "Third Link" is pushed=yes
+check button "Third Link" is role=back
+check rule below bar "Third Link"
+check list is shown
+check group is shown
+check badge is shown
+walk publications-by-keys pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="Multiple Authors" : c n c
+check bar "French Books (Publications Feed)" is pushed=yes
+check button "French Books (Publications Feed)" is role=back
+check rule below bar "French Books (Publications Feed)"
+check focus is shown
+check badge "Free" #1 is state=todo
+check badge is shown
+walk catalog-back-by-keys fs=fixtures/storage/new net=fixtures/net skip=text expect="Hold a server for its options." : c b
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check "OPDS Test Catalog" inside focus
+walk paged-by-keys pushed fs=fixtures/storage/saved net=fixtures/net expect="Third Book" : n c
+check bar "Paged Catalog" is pushed=yes
+check button "Paged Catalog" is role=back
+check rule below bar "Paged Catalog"
+check not button "Next" is shown
+check not button "Previous" is shown
+check focus is shown
+check badge "Free" is state=todo
+check badge "Not Here" is state=wrong
+check badge "Borrow" is state=todo
+walk paged-third-by-keys pushed fs=fixtures/storage/saved net=fixtures/net expect="Third Book" : n c n n c
+check bar "Third Book" is pushed=yes
+check button "Third Book" is role=back
+check rule below bar "Third Book"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check button "Borrow" is style=prominent
+walk tags-one-by-keys pushed fs=fixtures/storage/saved net=fixtures/net expect="Ben Author, Cy Author" : n c n c
+check bar "Second Book" is pushed=yes
+check button "Second Book" is role=back
+check rule below bar "Second Book"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check badge "Not Here" is state=wrong
+check tag "Poetry" is cut=no
+check tag "Poetry" below image "Cover"
+check tag "Poetry" inside pages
+walk tags-long-by-keys pushed sizes=480x800 fs=fixtures/storage/saved net=fixtures/net expect="Ann Author" : n c c
+check bar "First Book" is pushed=yes
+check button "First Book" is role=back
+check rule below bar "First Book"
+check pages below rule
+check image "Cover picture" inside pages
+check button "More Info" is style=bordered
+check button "Download" is style=prominent
+check tag "FICTION / Science Fiction / Military / Space Opera / Alien Contact / Galactic Empire" is cut=yes
+check tag "FICTION / Science Fiction / Military / Space Opera / Alien Contact / Galactic Empire" inside pages
+check tag "FICTION / Science Fiction / Military / Space Opera / Alien Contact / Galactic Empire" below image "Cover picture"
+walk empty-by-keys pushed fs=fixtures/storage/saved net=fixtures/net expect="Nothing Here" : n n n n c
+check bar "Empty Shelf" is pushed=yes
+check button "Empty Shelf" is role=back
+check rule below bar "Empty Shelf"
+check empty "Nothing Here" is shown
+check empty "Nothing Here" below rule
+walk sign-in-by-keys pushed fs=fixtures/storage/saved net=fixtures/net expect="Needs Sign-In" : n n n n n c
+check bar "Library Card" is pushed=yes
+check button "Library Card" is role=back
+check rule below bar "Library Card"
+check empty "Needs Sign-In" is shown
+check not button "Retry" is shown
+check button "Edit Server" is style=prominent
+check button "Edit Server" inside empty "Needs Sign-In"
+walk could-not-load-by-keys pushed fs=fixtures/storage/saved net=fixtures/net expect="Could Not Load" : n n n c
+check bar "Server Error" is pushed=yes
+check button "Server Error" is role=back
+check rule below bar "Server Error"
+check empty "Could Not Load" is shown
+check button "Retry" is style=prominent focused=yes
+check button "Retry" inside empty "Could Not Load"
+walk retry-by-keys pushed fs=fixtures/storage/saved net=fixtures/net expect="Could Not Load" : n n n c c
+check bar "Server Error" is pushed=yes
+check button "Server Error" is role=back
+check rule below bar "Server Error"
+check empty "Could Not Load" is shown
+check button "Retry" is style=prominent focused=yes
+walk download-by-keys pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text expect="Downloaded" : c n n n n n n n n c c
+check bar "Moby-Dick" is pushed=yes
+check button "Moby-Dick" is role=back
+check rule below bar "Moby-Dick"
+check pages below rule
+check badge "Downloaded" is state=done
+check image "Cover picture" left of badge "Downloaded"
+check button "" #1 left of button "" #2
+check button "Read" is style=prominent focused=yes
+check button "More Info" is style=bordered
+check not button "Download" is shown
+walk read-by-keys pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text expect="Downloaded" : c n n n n n n n n c c c
+check bar "Moby-Dick" is pushed=yes
+check button "Moby-Dick" is role=back
+check rule below bar "Moby-Dick"
+check pages below rule
+check badge "Downloaded" is state=done
+check image "Cover picture" left of badge "Downloaded"
+check button "" #1 left of button "" #2
+check button "Read" is style=prominent focused=yes
+check button "More Info" is style=bordered
+walk dune-buy-by-keys pushed sizes=480x800,1448x1072 fs=fixtures/storage/saved net=fixtures/net expect="Frank Herbert" : n n c
+check bar "Dune" is pushed=yes
+check button "Dune" is role=back
+check rule below bar "Dune"
+check pages below rule
+check "Price" left of "9.99 USD"
+check image "Cover" left of "Price"
+check not button "" is shown
+check button "More Info" is style=bordered
+check button "Buy" is style=prominent focused=yes
+check not button "Download" is shown
+check tag "Science Fiction" is cut=no focused=no
+check tag "Space Opera" is cut=no focused=no
+check tag "Classics" is cut=no
+check tag "Ecology" is cut=no
+check tag "Politics" is cut=no
+check tag "Religion" is cut=no
+check tag "Desert Planets" is cut=no
+check tag "Science Fiction" below image "Cover"
+check tag "Science Fiction" inside pages
+check tag "Science Fiction" left of tag "Classics"
+check tag "Classics" in one row with tag "Science Fiction"
+walk subject-by-keys pushed sizes=480x800 fs=fixtures/storage/saved net=fixtures/net expect="Hyperion" : n n c p p c
+check bar "Space Opera" is pushed=yes
+check button "Space Opera" is role=back
+check rule below bar "Space Opera"
+check not "Subject: FBFIC028040" is shown
+check "Hyperion" below rule
+check badge "Buy" is state=todo
+check focus is shown
+walk subject-back-by-keys pushed sizes=480x800 fs=fixtures/storage/saved net=fixtures/net expect="Frank Herbert" : n n c p p c b
+check bar "Dune" is pushed=yes
+check button "Dune" is role=back
+check rule below bar "Dune"
+check pages below rule
+check "Price" left of "9.99 USD"
+check image "Cover" left of "Price"
+check not button "" is shown
+check button "More Info" is style=bordered focused=no
+check not button "Download" is shown
+check tag "Science Fiction" is cut=no focused=no
+check tag "Space Opera" is cut=no focused=yes
+check tag "Classics" is cut=no
+check tag "Ecology" is cut=no
+check tag "Politics" is cut=no
+check tag "Religion" is cut=no
+check tag "Desert Planets" is cut=no
+check tag "Science Fiction" below image "Cover"
+check tag "Science Fiction" inside pages
+check tag "Science Fiction" left of tag "Classics"
+check tag "Classics" in one row with tag "Science Fiction"
+walk book-back-by-keys fs=fixtures/storage/saved net=fixtures/net expect="Hold a server for its options." : n n c b
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button is shown
+check "Dune" inside focus
+check button "Add Server" is style=icon
+walk more-info-by-keys pushed sizes=480x800,1448x1072 fs=fixtures/storage/saved net=fixtures/net expect="9780441013593" : n n c p c
+check bar "More Info" is pushed=yes
+check button "More Info" is role=back
+check rule below bar "More Info"
+check pages below rule
+check not button "" is shown
+check "From metadata.dev." below pages
+walk more-info-missing-by-keys pushed fs=fixtures/storage/new net=fixtures/net skip=text expect="Could Not Load" : c n n n n n n n n c p c
+check bar "More Info" is pushed=yes
+check button "More Info" is role=back
+check rule below bar "More Info"
+check empty "Could Not Load" is shown
+check button "Retry" is style=prominent
+
+# Acquisitions, as the link says: Buy with its price, Borrow with copies
+# and holds, Place Hold when no copy is free, a Sample beside, a link to a
+# publication document opened as one; what is not a book is said.
+walk shop pushed fs=fixtures/storage/shop net=fixtures/net expect="Bought Book" : @"Book Shop"
+check bar "Book Shop" is pushed=yes
+check button "Book Shop" is role=back
+check rule below bar "Book Shop"
+check focus is shown
+check badge "Buy" #1 is state=todo
+check badge "Buy" #2 is state=todo
+check badge "Borrow" #1 is state=todo
+check badge "Borrow" #2 is state=todo
+check badge "Free" is state=todo
+check badge "Borrow" #1 below badge "Buy" #1
+walk buy pushed fs=fixtures/storage/shop net=fixtures/net expect="Bought Book" : @"Book Shop" @"Bought Book"
+check bar "Bought Book" is pushed=yes
+check button "Bought Book" is role=back
+check rule below bar "Bought Book"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check "Price" left of "6.99 EUR"
+check button "Buy" is style=prominent focused=yes
+check not button "Sample" is shown
+# Bought: what the signed request answered was an EPUB, so it is kept.
+walk bought pushed fs=fixtures/storage/shop net=fixtures/net expect="Read" : @"Book Shop" @"Bought Book" @Buy
+check bar "Bought Book" is pushed=yes
+check button "Bought Book" is role=back
+check rule below bar "Bought Book"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check badge "Downloaded" is state=done
+check button "Read" is style=prominent
+check not button "Buy" is shown
+walk borrow pushed fs=fixtures/storage/shop net=fixtures/net expect="Lent Book" : @"Book Shop" @"Lent Book"
+check bar "Lent Book" is pushed=yes
+check button "Lent Book" is role=back
+check rule below bar "Lent Book"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check "Copies" left of "2 of 5"
+check "Holds" below "Copies"
+check button "Borrow" is style=prominent focused=yes
+# No copy free: the loan's button says Place Hold, and the holds show.
+walk place-hold pushed fs=fixtures/storage/shop net=fixtures/net expect="Waiting Book" : @"Book Shop" @"Waiting Book"
+check bar "Waiting Book" is pushed=yes
+check button "Waiting Book" is role=back
+check rule below bar "Waiting Book"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check "Copies" left of "0 of 3"
+check "Holds" left of "4"
+check button "Place Hold" is style=prominent focused=yes
+check not button "Borrow" is shown
+# The hold's answer is not a book: it is said, not taken for a loan.
+walk hold-answered pushed fs=fixtures/storage/shop net=fixtures/net expect="The download was not an EPUB, so it was not kept." : @"Book Shop" @"Waiting Book" @"Place Hold"
+check bar "Waiting Book" is pushed=yes
+check button "Waiting Book" is role=back
+check rule below bar "Waiting Book"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check badge "Not a Book" is state=wrong
+check button "Place Hold" is style=prominent
+walk sample pushed fs=fixtures/storage/shop net=fixtures/net expect="Sampled Book" : @"Book Shop" @"Sampled Book"
+check bar "Sampled Book" is pushed=yes
+check button "Sampled Book" is role=back
+check rule below bar "Sampled Book"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check "Price" left of "12.00 USD"
+check button "Sample" is style=bordered
+check button "More Info" left of button "Sample"
+check button "Sample" left of button "Buy"
+check button "Buy" is style=prominent focused=yes
+# The sample is fetched as "<title> (Sample)" and opened in the reader.
+# It downloads as a book does, the app running on, so the last frame
+# before the reader is the popup with its bar at the last step the
+# desktop gives, three quarters of its 73 bytes: 73 %.
+walk sampled pushed fs=fixtures/storage/shop net=fixtures/net : @"Book Shop" @"Sampled Book" @Sample
+check bar "Sampled Book" is pushed=yes
+check button "Sampled Book" is role=back
+check rule below bar "Sampled Book"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check button "Sample" is style=bordered
+check button "Buy" is style=prominent
+check progress "Network" is shown
+check popup "Downloading Sampled Book" is progress=73
+check not button "Cancel" is shown
+# The shop answers Buy with its own page: not an EPUB, not kept.
+walk not-a-book pushed fs=fixtures/storage/shop net=fixtures/net expect="The download was not an EPUB, so it was not kept." : @"Book Shop" @"Sampled Book" @Buy
+check bar "Sampled Book" is pushed=yes
+check button "Sampled Book" is role=back
+check rule below bar "Sampled Book"
+check pages below rule
+check image "Cover" inside pages
+check button "More Info" is style=bordered
+check badge "Not a Book" is state=wrong
+check button "Sample" is style=bordered
+check button "Buy" is style=prominent
+# A link to a publication document opens it, as a page of its own.
+walk indirect pushed fs=fixtures/storage/shop net=fixtures/net expect="Nautilus" : @"Book Shop" @"Linked Book" @Download
+check bar "Nautilus" is pushed=yes
+check button "Nautilus" is role=back
+check button "Download" is style=prominent

@@ -1,0 +1,614 @@
+{
+ "metadata": {
+  "title": "Many Links"
+ },
+ "links": [
+  {
+   "rel": "self",
+   "href": "links.json",
+   "type": "application/opds+json"
+  }
+ ],
+ "navigation": [
+  {
+   "title": "Shelf 001",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 002",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 003",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 004",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 005",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 006",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 007",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 008",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 009",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 010",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 011",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 012",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 013",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 014",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 015",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 016",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 017",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 018",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 019",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 020",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 021",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 022",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 023",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 024",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 025",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 026",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 027",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 028",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 029",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 030",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 031",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 032",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 033",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 034",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 035",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 036",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 037",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 038",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 039",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 040",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 041",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 042",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 043",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 044",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 045",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 046",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 047",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 048",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 049",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 050",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 051",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 052",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 053",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 054",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 055",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 056",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 057",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 058",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 059",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 060",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 061",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 062",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 063",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 064",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 065",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 066",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 067",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 068",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 069",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 070",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 071",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 072",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 073",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 074",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 075",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 076",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 077",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 078",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 079",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 080",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 081",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 082",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 083",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 084",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 085",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 086",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 087",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 088",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 089",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 090",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 091",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 092",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 093",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 094",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 095",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 096",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 097",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 098",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 099",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 100",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 101",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 102",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 103",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 104",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 105",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 106",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 107",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 108",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 109",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 110",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 111",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 112",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 113",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 114",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 115",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 116",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 117",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 118",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 119",
+   "href": "books.json",
+   "type": "application/opds+json"
+  },
+  {
+   "title": "Shelf 120",
+   "href": "books.json",
+   "type": "application/opds+json"
+  }
+ ]
+}

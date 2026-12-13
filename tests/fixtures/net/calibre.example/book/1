@@ -1,0 +1,3 @@
+{"metadata": {"title": "Frankenstein", "author": "Mary Shelley", "published": "1818"},
+ "links": [{"rel": "self", "href": "/book/1", "type": "application/opds-publication+json"},
+           {"rel": "http://opds-spec.org/acquisition/open-access", "href": "/get/1.epub", "type": "application/epub+zip"}]}

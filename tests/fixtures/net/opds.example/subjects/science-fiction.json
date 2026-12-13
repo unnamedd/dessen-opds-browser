@@ -1,0 +1,12 @@
+{
+  "metadata": {"title": "Subject: FBFIC028000"},
+  "links": [
+    {"rel": "self", "href": "https://opds.example/subjects/science-fiction.json", "type": "application/opds+json"}
+  ],
+  "publications": [
+    {"metadata": {"title": "Hyperion", "author": "Dan Simmons", "subject": "Science Fiction"},
+     "links": [{"rel": "http://opds-spec.org/acquisition/buy", "href": "/buy/hyperion", "type": "application/epub+zip"}]},
+    {"metadata": {"title": "The Left Hand of Darkness", "author": "Ursula K. Le Guin", "subject": "Science Fiction"},
+     "links": [{"rel": "http://opds-spec.org/acquisition/buy", "href": "/buy/left-hand", "type": "application/epub+zip"}]}
+  ]
+}

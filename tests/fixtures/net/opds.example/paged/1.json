@@ -13,10 +13,12 @@
     ]}
   ],
   "publications": [
-    {"metadata": {"title": "First Book", "author": "Ann Author"},
-     "links": [{"rel": "http://opds-spec.org/acquisition/open-access", "href": "/books/first.epub", "type": "application/epub+zip"}]},
-    {"metadata": {"title": "Second Book", "author": [{"name": "Ben Author"}, "Cy Author"]},
-     "links": [{"rel": "http://opds-spec.org/acquisition/open-access", "href": "/books/second.pdf", "type": "application/pdf"}]}
+    {"metadata": {"title": "First Book", "author": "Ann Author", "subject": {"name": "FICTION / Science Fiction / Military / Space Opera / Alien Contact / Galactic Empire", "scheme": "http://www.bisg.org/standards/bisac_subject/", "code": "FIC028010"}},
+     "links": [{"rel": "http://opds-spec.org/acquisition/open-access", "href": "/books/first.epub", "type": "application/epub+zip"}],
+     "images": [{"href": "/covers/first.png", "type": "image/png", "height": 300}]},
+    {"metadata": {"title": "Second Book", "author": [{"name": "Ben Author"}, "Cy Author"], "subject": "Poetry"},
+     "links": [{"rel": "http://opds-spec.org/acquisition/open-access", "href": "/books/second.pdf", "type": "application/pdf"}],
+     "images": [{"href": "/covers/second.jpg", "type": "image/jpeg", "height": 150}]}
   ],
   "links": [{"rel": "next", "href": "2.json", "type": "application/opds+json"}]
 }

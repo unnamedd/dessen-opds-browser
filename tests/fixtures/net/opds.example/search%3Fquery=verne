@@ -1,8 +1,0 @@
-{
-  "metadata": {"title": "Search: verne"},
-  "links": [{"rel": "self", "href": "/search?query=verne", "type": "application/opds+json"}],
-  "publications": [
-    {"metadata": {"title": "Voyage au centre de la Terre", "author": "Jules Verne"},
-     "links": [{"rel": "http://opds-spec.org/acquisition/open-access", "href": "https://test.opds.io/assets/centredelaterre/file.epub", "type": "application/epub+zip"}]}
-  ]
-}

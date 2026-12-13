@@ -1,4 +1,6 @@
+button 154,472 172x50 | Edit Server
+text 179,480 122x34 | Edit Server
 text 58,16 138x34 | Library Card
-text 160,377 159x34 | Needs Sign-In
-text 25,423 429x34 | This catalog asks to sign in, which this
-text 134,457 211x34 | app cannot do yet.
+text 160,346 159x34 | Needs Sign-In
+text 45,392 389x34 | This server needs a username and
+text 181,426 117x34 | password.

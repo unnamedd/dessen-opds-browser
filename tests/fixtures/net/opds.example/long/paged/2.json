@@ -1,0 +1,414 @@
+{
+ "metadata": {
+  "title": "Paged Shelf"
+ },
+ "links": [
+  {
+   "rel": "self",
+   "href": "2.json",
+   "type": "application/opds+json"
+  },
+  {
+   "rel": "next",
+   "href": "3.json",
+   "type": "application/opds+json"
+  },
+  {
+   "rel": "previous",
+   "href": "1.json",
+   "type": "application/opds+json"
+  }
+ ],
+ "publications": [
+  {
+   "metadata": {
+    "title": "Book 031",
+    "author": "Author 031"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 032",
+    "author": "Author 032"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 033",
+    "author": "Author 033"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 034",
+    "author": "Author 034"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 035",
+    "author": "Author 035"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 036",
+    "author": "Author 036"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 037",
+    "author": "Author 037"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 038",
+    "author": "Author 038"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 039",
+    "author": "Author 039"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 040",
+    "author": "Author 040"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 041",
+    "author": "Author 041"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 042",
+    "author": "Author 042"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 043",
+    "author": "Author 043"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 044",
+    "author": "Author 044"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 045",
+    "author": "Author 045"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 046",
+    "author": "Author 046"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 047",
+    "author": "Author 047"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 048",
+    "author": "Author 048"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 049",
+    "author": "Author 049"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 050",
+    "author": "Author 050"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 051",
+    "author": "Author 051"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 052",
+    "author": "Author 052"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 053",
+    "author": "Author 053"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 054",
+    "author": "Author 054"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 055",
+    "author": "Author 055"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 056",
+    "author": "Author 056"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 057",
+    "author": "Author 057"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 058",
+    "author": "Author 058"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 059",
+    "author": "Author 059"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  },
+  {
+   "metadata": {
+    "title": "Book 060",
+    "author": "Author 060"
+   },
+   "links": [
+    {
+     "rel": "http://opds-spec.org/acquisition/open-access",
+     "href": "/books/nautilus.epub",
+     "type": "application/epub+zip"
+    }
+   ]
+  }
+ ]
+}

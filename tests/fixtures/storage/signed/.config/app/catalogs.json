@@ -1,0 +1,6 @@
+[{"title": "Library Card", "url": "https://opds.example/auth.json", "username": "ann", "password_obf": "4f41666037300505eded"},
+ {"title": "Paged Catalog", "url": "https://opds.example/paged/1.json"},
+ {"title": "Members", "url": "https://opds.example/private.json", "username": "ann", "password_obf": "4f41666037300505eded"},
+ {"title": "Wrong Password", "url": "https://opds.example/private-2.json", "username": "ann", "password_obf": "4f41666033270919ef"},
+ {"title": "Members Only", "url": "https://opds.example/private-3.json"},
+ {"title": "Closed", "url": "https://opds.example/forbidden.json"}]

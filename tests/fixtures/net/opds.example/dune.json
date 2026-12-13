@@ -9,7 +9,7 @@
     "language": ["en", "fr"],
     "published": "1965",
     "publisher": {"name": "Chilton Books"},
-    "subject": [{"name": "Science Fiction", "scheme": "x", "code": "SF"}, "Classics"],
+    "subject": [{"name": "Science Fiction", "scheme": "x", "code": "SF", "links": [{"href": "subjects/science-fiction.json", "type": "application/opds+json"}]}, "Classics", {"name": "Space Opera", "links": [{"href": "subjects/space-opera.json", "type": "application/opds+json"}]}, "Ecology", "Politics", "Religion", {"name": {"en": "Desert Planets", "fr": "Planètes désertiques"}}],
     "belongsTo": {"series": [{"name": "Dune Chronicles", "position": 1}]},
     "description": "<p>On the desert planet <b>Arrakis</b>&#8230;</p><p>Paul &amp; the Fremen.\ttabs and\\backslashes</p>"
   },
