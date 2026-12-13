@@ -10,10 +10,8 @@ pub struct Facts<'a> {
     pub facts: &'a [Fact],
 }
 
-impl View for Facts<'_> {
-    type Message = Msg;
-
-    fn body(self) -> impl Element<Msg> {
+impl View<Msg> for Facts<'_> {
+    fn body(self) -> impl View<Msg> {
         VStack::new(4).extend(
             self.facts
                 .iter()
