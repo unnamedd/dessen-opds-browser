@@ -4,47 +4,64 @@
 //! carries out what `opds` decides (which file, which lookup, what an error
 //! code means): that is all tested on the host.
 //!
-//! Every document is fetched to a file with `dsn_fetch_to_sd` (it follows
-//! redirects and keeps nothing in app memory) and read back through a
-//! [`WINDOW`]-byte window. Feed pages go to the files [`Pages`] picks, so
-//! Back reads a file instead of the network; `metadata.json` holds the last
-//! lookup.
+//! Every document is fetched to a file with `dsn_http_request_to_sd` (it
+//! follows redirects, keeps nothing in app memory, and keeps the answer's
+//! head, so a failure says why; a feed asks for OPDS 2 with an `Accept`
+//! line, as Calibre needs) and read back through a
+//! [`WINDOW`]-byte window; a book is downloaded to where the firmware's
+//! catalog keeps books, the same way. Feed pages go to the files [`Pages`] picks,
+//! so Back reads a file instead of the network; a list's next pages and its
+//! rows go beside its first page's ([`page_file`], [`CardRows`]);
+//! `metadata.json` holds the last lookup.
 //!
 //! [`Fetched`] is the seam for the planned "fetch v2" call (status, final URL
-//! after redirects, content type, request headers): today only what
-//! `dsn_fetch_to_sd` reports is filled, the rest is `None`.
+//! after redirects, content type): today only what the request reports is
+//! filled, the rest is `None`.
 
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicBool, Ordering};
 
-use opds::catalogs::{self, List};
-use opds::download::{self, Existing, Target};
+use opds::catalogs::Catalog;
+use opds::feed::RowStore;
 use opds::json::{Reader, Source};
 use opds::metadata::{self, Book};
-use opds::pages::{Back, Pages, Step};
-use opds::{Error, Feed, Publication, code, url};
+use opds::pages::{Pages, Step};
+use opds::{Error, Feed, Publication, code, download, http, url, utf8};
+use xpui::{Popup, ShownPopup};
+use xpui_dessen::system;
+
+mod downloads;
+mod request;
+mod saved;
+
+pub use downloads::{Download, Progress, Started, downloaded, open_book, start};
+pub use saved::{load_catalogs, save_catalogs};
+
+use request::request;
 
 // opds keeps dessen's error codes; they must stay the same numbers.
 const _: () = assert!(
-    code::INVALID == dessen::DSN_ERR_INVALID
-        && code::IO == dessen::DSN_ERR_IO
-        && code::TOO_BIG == dessen::DSN_ERR_TOO_BIG
-        && code::UNAVAILABLE == dessen::DSN_ERR_UNAVAILABLE
-        && code::DENIED == dessen::DSN_ERR_DENIED
+    code::INVALID == system::DSN_ERR_INVALID
+        && code::IO == system::DSN_ERR_IO
+        && code::TOO_BIG == system::DSN_ERR_TOO_BIG
+        && code::UNAVAILABLE == system::DSN_ERR_UNAVAILABLE
+        && code::DENIED == system::DSN_ERR_DENIED
+        && code::CANCELLED == system::DSN_ERR_CANCELLED
 );
 
 /// The bytes read from the card at a time (on the stack while parsing).
 pub const WINDOW: usize = 512;
 
 /// A file on the card, read a window at a time. Its path is bytes, as the
-/// firmware gives the app's folder.
+/// firmware gives the app's folders.
 pub struct File {
     pub path: Vec<u8>,
 }
 
 impl Source for &File {
     fn read_at(&mut self, offset: u32, out: &mut [u8]) -> Option<usize> {
-        usize::try_from(dessen::dsn_fs_read_at(&self.path, offset, out)).ok()
+        usize::try_from(system::dsn_fs_read_at(&self.path, offset, out)).ok()
     }
 }
 
@@ -53,6 +70,9 @@ pub struct Fetched {
     pub file: File,
     /// The URL asked for.
     pub requested: String,
+    /// The `Accept` line it was asked with (`http::FEED_ACCEPT`,
+    /// `http::PUB_ACCEPT`, or none): asked again the same way.
+    pub accept: &'static str,
     /// The HTTP status; `None` today (a non-2xx answer is an error).
     pub status: Option<u16>,
     /// The URL after redirects; `None` today.
@@ -78,18 +98,38 @@ impl Fetched {
     }
 }
 
-/// Joins Wi-Fi (at once when already joined).
+/// Wi-Fi was joined in this run: [`connect`] then says nothing, as the
+/// board answers at once. Atomic only to be a plain `static`.
+static JOINED: AtomicBool = AtomicBool::new(false);
+
+/// Joins Wi-Fi (at once when already joined), saying "Connecting to Wi-Fi"
+/// over the screen the first time, until it has joined.
 pub fn connect() -> Result<(), Error> {
-    match dessen::dsn_wifi_connect() {
-        0.. => Ok(()),
+    let joined = JOINED.load(Ordering::Relaxed);
+    let popup = (!joined).then(|| Popup::new("Connecting to Wi-Fi").show());
+    let answer = system::dsn_wifi_connect();
+    drop(popup);
+    match answer {
+        0.. => {
+            JOINED.store(true, Ordering::Relaxed);
+            Ok(())
+        }
         failure => Err(Error::from_fetch(failure)),
     }
+}
+
+/// Joins Wi-Fi, then shows `message` over the screen for the work that
+/// follows: "Connecting to Wi-Fi" and the message are never up at once.
+/// Keep what it answers until the work is done.
+pub fn connected(message: &str) -> Result<ShownPopup<'_>, Error> {
+    connect()?;
+    Ok(Popup::new(message).show())
 }
 
 /// The device's language ("en"), for language maps: letters only.
 pub fn locale() -> String {
     let mut code = [0; 16];
-    let length = usize::try_from(dessen::dsn_locale(&mut code)).unwrap_or(0);
+    let length = usize::try_from(system::dsn_locale(&mut code)).unwrap_or(0);
     code.iter()
         .take(length)
         .take_while(|byte| byte.is_ascii_alphabetic())
@@ -97,11 +137,22 @@ pub fn locale() -> String {
         .collect()
 }
 
-/// `name` in the app's folder.
-fn app_file(name: &[u8]) -> Result<File, Error> {
+/// `name` in the app's settings folder (`/.config/<app>`): what it keeps.
+pub fn config_file(name: &[u8]) -> Result<File, Error> {
+    folder_file(system::DSN_FOLDER_CONFIG, name)
+}
+
+/// `name` in the app's cache (`/.config/<app>/cache`): what can be fetched
+/// again (pages, their indexes, the cover, a book's metadata).
+pub fn cache_file(name: &[u8]) -> Result<File, Error> {
+    folder_file(system::DSN_FOLDER_CACHE, name)
+}
+
+/// `name` in one of the app's own folders, which the reader makes.
+fn folder_file(kind: i32, name: &[u8]) -> Result<File, Error> {
     let mut folder = [0; 256];
-    let length =
-        usize::try_from(dessen::dsn_fs_app_dir(&mut folder)).map_err(|_| Error::Storage)?;
+    let length = usize::try_from(system::dsn_fs_folder(kind, b"", &mut folder))
+        .map_err(|_| Error::Storage)?;
     let mut path = folder.get(..length).ok_or(Error::Storage)?.to_vec();
     if path.last() != Some(&b'/') {
         path.push(b'/');
@@ -110,152 +161,179 @@ fn app_file(name: &[u8]) -> Result<File, Error> {
     Ok(File { path })
 }
 
+/// Fetches the cover image at `address` into the app's cache, over the one
+/// fetched before: one cover is kept, the book on screen's. `None` on any
+/// failure: a cover is never more than a picture. Wi-Fi is joined first,
+/// by [`connected`].
+pub fn cover(address: &str, sign_in: Option<&SignIn>) -> Option<File> {
+    let file = cache_file(b"cover").ok()?;
+    request(address, &file.path, sign_in, "").ok()?;
+    let mut head = [0; 4];
+    let read = usize::try_from(system::dsn_fs_read_at(&file.path, 0, &mut head)).ok()?;
+    download::is_picture(&head[..read.min(head.len())]).then_some(file)
+}
+
+/// A catalog's sign-in: the `Authorization` line its saved user name and
+/// password make, for requests to its own origin only.
+pub struct SignIn {
+    /// The catalog's address: a request goes signed only to its origin.
+    catalog: String,
+    /// `Authorization: Basic ...`.
+    line: String,
+}
+
+impl SignIn {
+    /// The sign-in of `catalog`; none without a user name (a password alone
+    /// signs in as nobody).
+    pub fn of(catalog: &Catalog) -> Option<SignIn> {
+        (!catalog.username.is_empty()).then(|| SignIn {
+            catalog: catalog.url.clone(),
+            line: http::authorization(&catalog.username, &catalog.password),
+        })
+    }
+}
+
 /// Fetches `address` into `file` on the card.
-fn fetch_to(address: &str, file: File) -> Result<Fetched, Error> {
+fn fetch_to(
+    address: &str,
+    file: File,
+    sign_in: Option<&SignIn>,
+    accept: &'static str,
+) -> Result<Fetched, Error> {
     if !url::is_web(address) || address.len() > 1024 {
         return Err(Error::BadUrl);
     }
-    let fetched = dessen::dsn_fetch_to_sd(address.as_bytes(), &file.path);
-    if fetched < 0 {
-        return Err(Error::from_fetch(fetched));
-    }
+    request(address, &file.path, sign_in, accept)?;
     Ok(Fetched {
         file,
         requested: String::from(address),
+        accept,
         status: None,
         final_url: None,
         content_type: None,
     })
 }
 
-/// Fetches a feed page for `step` and indexes it; it becomes the page on
-/// screen only when that worked. Joins Wi-Fi first.
+/// Fetches a feed page (or a publication's document, as `accept` asks)
+/// for `step` and indexes it; it becomes the page on screen only when that
+/// worked. Wi-Fi is joined first, by [`connected`]; signed with `sign_in`
+/// (the open catalog's) on its origin.
 pub fn open(
     pages: &mut Pages,
-    step: Step,
-    address: &str,
+    (step, address, accept): (Step, &str, &'static str),
     locale: &str,
+    sign_in: Option<&SignIn>,
 ) -> Result<(Fetched, Feed), Error> {
-    connect()?;
     let slot = pages.take(step);
-    let fetched = fetch_to(address, app_file(&slot.name())?)?;
+    let fetched = fetch_to(address, cache_file(&slot.name())?, sign_in, accept)?;
     let index = reindex(&fetched, locale)?;
     pages.commit(step, String::from(fetched.base()), slot);
     Ok((fetched, index))
 }
 
-/// Back: the page under the one on screen, from its file when it is still
-/// there, else fetched again. None when there was nothing under it.
-pub fn back(pages: &mut Pages, locale: &str) -> Option<Result<(Fetched, Feed), Error>> {
-    let back = pages.back()?;
-    let address = String::from(&pages.top()?.url);
-    let file = match back {
-        Back::Read(slot) => app_file(&slot.name()).ok(),
-        Back::Fetch => None,
-    };
-    let Some(file) = file else {
-        return Some(open(pages, Step::Replace, &address, locale));
-    };
-    let fetched = Fetched {
-        file,
-        requested: address,
-        status: None,
-        final_url: None,
-        content_type: None,
-    };
-    Some(match reindex(&fetched, locale) {
-        Ok(index) => Ok((fetched, index)),
-        // The file is gone or damaged: fetch the page again.
-        Err(_) => open(pages, Step::Replace, &fetched.requested, locale),
+/// Indexes a list's first page, fetched before; its rows go beside it.
+pub fn reindex(fetched: &Fetched, locale: &str) -> Result<Feed, Error> {
+    // On the heap, not the stack: a chunk of rows is written from deep in
+    // the parse, and the list keeps its rows on the card, not the heap.
+    let mut window = alloc::vec![0; WINDOW];
+    let reader = &mut fetched.reader(&mut window, 0);
+    Feed::index(reader, fetched.base(), locale, rows(fetched))
+}
+
+/// The list whose first page is `fetched`, as [`Feed::keep`] kept it.
+pub fn load(fetched: &Fetched) -> Option<Feed> {
+    Feed::load(fetched.base(), rows(fetched))
+}
+
+fn rows(fetched: &Fetched) -> alloc::boxed::Box<dyn RowStore> {
+    alloc::boxed::Box::new(CardRows {
+        path: fetched.file.path.clone(),
     })
 }
 
-/// Indexes a feed fetched before.
-pub fn reindex(fetched: &Fetched, locale: &str) -> Result<Feed, Error> {
-    let mut window = [0; WINDOW];
-    Feed::read(&mut fetched.reader(&mut window, 0), fetched.base(), locale)
-}
-
-/// A publication's details, from its offset in a fetched feed.
-pub fn publication(fetched: &Fetched, offset: u32, locale: &str) -> Result<Publication, Error> {
-    let mut window = [0; WINDOW];
-    Publication::read(
-        &mut fetched.reader(&mut window, offset),
-        fetched.base(),
-        locale,
-    )
-}
-
-/// What a download did.
-pub enum Downloaded {
-    /// Saved there.
-    Saved(String),
-    /// Already on the card there; nothing was fetched.
-    Already(String),
-}
-
-/// Where a publication by `author` titled `title` is on the card already,
-/// if a download put it there: nothing is fetched.
-pub fn downloaded(author: &str, title: &str) -> Option<String> {
-    match download::target(author, title, &mut existing).ok()? {
-        Target::Already(path) => Some(path),
-        Target::Fetch(_) => None,
-    }
-}
-
-/// What is at `path` on the card, by its first bytes.
-fn existing(path: &str) -> Existing {
-    let mut head = [0; 4];
-    let read = dessen::dsn_fs_read_at(path.as_bytes(), 0, &mut head);
-    let read = usize::try_from(read)
-        .ok()
-        .map(|count| &head[..count.min(head.len())]);
-    Existing::of(read)
-}
-
-/// Ends the app and opens the book at `path` in the reader.
-pub fn open_book(path: &str) {
-    dessen::dsn_open_book(path.as_bytes());
-}
-
-/// Asks for a line of text with the firmware's keyboard, under `prompt`;
-/// None when the reader cancels or types nothing.
-pub fn ask(prompt: &str) -> Option<String> {
-    let mut typed = [0; 512];
-    let length = usize::try_from(dessen::dsn_text_input(prompt.as_bytes(), &mut typed)).ok()?;
-    let typed = core::str::from_utf8(typed.get(..length)?)
-        .ok()?
-        .trim_ascii();
-    (!typed.is_empty()).then(|| String::from(typed))
-}
-
-/// Downloads a book to where the firmware's own catalog puts books, never
-/// over a file that is there. A download that is not an EPUB (a web page)
-/// is deleted: the app has just created it.
-pub fn download(
-    acquisition: &opds::Acquisition,
-    author: &str,
-    title: &str,
-) -> Result<Downloaded, Error> {
+/// Fetches the list's next page beside its first, `fetched`, and reads
+/// its rows onto the list. The bar's network sign shows while it loads.
+pub fn more(
+    fetched: &Fetched,
+    feed: &mut Feed,
+    locale: &str,
+    sign_in: Option<&SignIn>,
+) -> Result<(), Error> {
+    let last = feed.pages().checked_sub(1).ok_or(Error::NotOpds)?;
+    let address = feed.next(&page_file(fetched, last)).ok_or(Error::BadUrl)?;
     connect()?;
-    let target = download::target(author, title, &mut existing)?;
-    let path = match target {
-        Target::Already(path) => return Ok(Downloaded::Already(path)),
-        Target::Fetch(path) => path,
-    };
-    let fetched = fetch_to(
-        &acquisition.href,
-        File {
-            path: path.as_bytes().to_vec(),
-        },
+    let page = fetch_to(
+        &address,
+        page_file(fetched, feed.pages()),
+        sign_in,
+        http::FEED_ACCEPT,
     )?;
-    let mut head = [0; 4];
-    let read = dessen::dsn_fs_read_at(&fetched.file.path, 0, &mut head);
-    if read != 4 || !download::is_epub(&head) {
-        dessen::dsn_fs_delete(&fetched.file.path);
-        return Err(Error::NotABook);
+    let mut window = alloc::vec![0; WINDOW];
+    feed.append(&mut page.reader(&mut window, 0), &address, locale)
+}
+
+/// The document of page `page` of the list whose first page is `fetched`:
+/// its own file for the first, `feed0a.json.p3` beside it for the fourth.
+pub fn page_file(fetched: &Fetched, page: u8) -> File {
+    let mut path = fetched.file.path.clone();
+    if page > 0 {
+        path.extend_from_slice(b".p");
+        path.push(hex(page));
     }
-    Ok(Downloaded::Saved(path))
+    File { path }
+}
+
+/// A list's rows on the card, beside its first page: chunk 18 is
+/// `feed0a.json.r12` and its text `feed0a.json.t12`, the URL of page 3
+/// `feed0a.json.u03`, and the list kept while covered `feed0a.json.h00`.
+struct CardRows {
+    path: Vec<u8>,
+}
+
+impl CardRows {
+    fn file(&self, key: u16) -> Vec<u8> {
+        let mut path = self.path.clone();
+        let [high, low] = key.to_be_bytes();
+        let kind = b"ruth"[usize::from(high).min(3)];
+        path.extend_from_slice(&[b'.', kind, hex(low >> 4), hex(low)]);
+        path
+    }
+}
+
+impl RowStore for CardRows {
+    fn write(&self, key: u16, bytes: &[u8]) -> bool {
+        system::dsn_fs_write(&self.file(key), bytes) >= 0
+    }
+
+    fn read_at(&self, key: u16, offset: u32, out: &mut [u8]) -> Option<usize> {
+        (&File {
+            path: self.file(key),
+        })
+            .read_at(offset, out)
+    }
+}
+
+fn hex(digit: u8) -> u8 {
+    b"0123456789abcdef"[usize::from(digit & 15)]
+}
+
+/// A publication's details, from its offset in `document`.
+pub fn publication(document: &File, offset: u32, locale: &str) -> Result<Publication, Error> {
+    let mut window = [0; WINDOW];
+    Publication::read(&mut Reader::at(document, &mut window, offset), locale)
+}
+
+/// Asks for a line of text with the firmware's keyboard, under `prompt`,
+/// starting from `initial` (empty: an empty keyboard): what was typed,
+/// spaces at its ends left out, empty when nothing was; None when the
+/// reader cancels.
+pub fn ask(prompt: &str, initial: &str) -> Option<String> {
+    let mut typed = [0; 512];
+    let asked = system::dsn_text_input_with(prompt.as_bytes(), initial.as_bytes(), &mut typed);
+    let length = usize::try_from(asked).ok()?;
+    let mut text = String::new();
+    utf8::push(&mut text, typed.get(..length)?.trim_ascii());
+    Some(text)
 }
 
 /// The lookups to try for a publication on metadata.dev, in order: give
@@ -266,9 +344,8 @@ pub fn lookups(publication: &Publication) -> [Option<String>; 2] {
 }
 
 /// What metadata.dev says about a book, trying `lookups` (from
-/// [`lookups`]) in turn.
+/// [`lookups`]) in turn. Wi-Fi is joined first, by [`connected`].
 pub fn lookup(lookups: &[Option<String>; 2]) -> Result<Book, Error> {
-    connect()?;
     let mut failure = Error::NotFound;
     for address in lookups.iter().flatten() {
         match lookup_at(address) {
@@ -280,31 +357,7 @@ pub fn lookup(lookups: &[Option<String>; 2]) -> Result<Book, Error> {
 }
 
 fn lookup_at(address: &str) -> Result<Book, Error> {
-    let fetched = fetch_to(address, app_file(b"metadata.json")?)?;
+    let fetched = fetch_to(address, cache_file(b"metadata.json")?, None, "")?;
     let mut window = [0; WINDOW];
     metadata::read(&mut fetched.reader(&mut window, 0))
-}
-
-/// The saved catalogs (the built-in list when none were saved, or when the
-/// file is damaged: then [`List::damaged`] says so).
-pub fn load_catalogs() -> List {
-    let Ok(file) = app_file(b"catalogs.json") else {
-        return List {
-            catalogs: catalogs::built_in(),
-            damaged: false,
-        };
-    };
-    let mut window = [0; WINDOW];
-    List::load(&mut Reader::new(&file, &mut window))
-}
-
-/// Saves the catalog list; [`Error::Malformed`] when the saved file is
-/// damaged (it is kept, not saved over).
-pub fn save_catalogs(list: &List) -> Result<(), Error> {
-    let text = list.file().ok_or(Error::Malformed)?;
-    let file = app_file(b"catalogs.json")?;
-    match dessen::dsn_fs_write(&file.path, text.as_bytes()) {
-        0.. => Ok(()),
-        _ => Err(Error::Storage),
-    }
 }

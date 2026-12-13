@@ -33,20 +33,29 @@ pub struct MoreInfo {
 }
 
 impl MoreInfo {
-    /// Looks the book up, by `lookups` in turn.
-    pub fn look_up(lookups: [Option<String>; 2]) -> MoreInfo {
+    /// Looks the book up, by `lookups` in turn; `None` when the reader
+    /// stopped it, and no screen opens.
+    pub fn look_up(lookups: [Option<String>; 2]) -> Option<MoreInfo> {
         let answer = ask(&lookups);
-        MoreInfo {
+        if answer.as_ref().is_err_and(|error| !error.is_said()) {
+            return None;
+        }
+        Some(MoreInfo {
             lookups,
             answer,
             paging: Paging::new(),
-        }
+        })
     }
 
-    fn content(&self) -> impl Element<Msg> + use<'_> {
+    fn content(&self) -> impl View<Msg> + use<'_> {
         let answer = match &self.answer {
             Ok(answer) => answer,
-            Err(error) => return Either::First(Problem { error: *error }),
+            Err(error) => {
+                return Either::First(Problem {
+                    error: *error,
+                    catalog: false,
+                });
+            }
         };
         let pieces = answer
             .pieces
@@ -63,9 +72,9 @@ impl MoreInfo {
 }
 
 /// metadata.dev's answer, kept as the screen shows it (the book itself is
-/// not kept).
+/// not kept); "Looking Up" on the panel while it is asked.
 fn ask(lookups: &[Option<String>; 2]) -> Result<Answer, Error> {
-    let book = net::lookup(lookups)?;
+    let book = net::connected("Looking Up").and_then(|_looking| net::lookup(lookups))?;
     Ok(Answer {
         facts: words::book_facts(&book),
         pieces: text::pieces(&book.summary(SUMMARY_MAX), PIECE_MAX),
@@ -79,7 +88,7 @@ impl Screen for MoreInfo {
         Some("More Info")
     }
 
-    fn body(&self) -> impl Element<Msg> {
+    fn body(&self) -> impl View<Msg> {
         NavigationScreen::new(self.content())
             .paging(self.paging.clone())
             .hint("From metadata.dev.")
@@ -91,7 +100,10 @@ impl Screen for MoreInfo {
 
     fn update(&mut self, message: Msg) {
         match message {
-            Msg::Retry => self.answer = ask(&self.lookups),
+            Msg::Retry => match ask(&self.lookups) {
+                Err(error) if !error.is_said() => {}
+                answer => self.answer = answer,
+            },
             Msg::Next => {
                 self.paging.next();
             }

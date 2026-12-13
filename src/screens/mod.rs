@@ -2,12 +2,13 @@
 //! once per message type, so one enum for every screen keeps the image
 //! small, and each screen's `update` reads the messages it sends.
 
-mod catalogs;
+mod editor;
 mod feed;
+mod home;
 mod more_info;
 mod publication;
 
-pub use catalogs::Catalogs;
+pub use home::Home;
 
 use xpui::SwipeDir;
 
@@ -24,35 +25,52 @@ fn turn(direction: SwipeDir) -> Option<Msg> {
 /// What a control of any screen sends.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Msg {
-    // Catalogs.
+    // The saved servers.
     /// Open the catalog at this index.
     OpenCatalog(usize),
-    /// Ask for a catalog's address and add it.
+    /// Open Add Server.
     AddCatalog,
-    /// Ask which catalog to remove.
-    RemoveCatalog,
-    /// This catalog was picked to be removed: ask if sure.
-    Remove(usize),
-    /// The answer to "Remove it?": 0 Remove, 1 Keep.
+    /// Show the options of the catalog at this index: Open, Edit, Delete.
+    ServerOptions(usize),
+    // Add Server and Edit Server.
+    /// Type the field at this index (`editor::FIELDS`).
+    Type(usize),
+    /// The choice made in a dialog: a server's options, or "Delete it?"
+    /// (0 Delete, 1 Keep).
     Answer(usize),
     /// A dialog was dismissed.
     Dismiss,
+    /// Back on Add Server with fields typed and no address: ask before
+    /// they are lost.
+    Leave,
     // A feed page.
     /// The row at this index of the page was chosen.
     Open(usize),
-    /// The feed's next page.
+    /// The list neared its end: read its next page onto it.
+    More,
+    /// The next page of a paged screen (a publication, More Info).
     Next,
-    /// The feed's previous page.
+    /// The previous page of a paged screen.
     Previous,
-    /// Ask for words and search the feed.
-    Search,
     /// Try again what failed.
     Retry,
+    /// Open Edit Server for the catalog browsed, to sign in.
+    SignIn,
     // A publication.
-    /// Download the publication.
+    /// Act on the publication's link: download, borrow, buy.
     Download,
+    /// Download the publication's sample and read it.
+    Sample,
     /// Open the downloaded book in the reader.
     Read,
     /// Look the publication up on metadata.dev.
     MoreInfo,
+    /// Fetch the publication's cover and show it.
+    Cover,
+    /// Open the feed of the publication's subject at this index.
+    Subject(usize),
+    /// The download moved or ended: show how it stands.
+    Progress,
+    /// Back while it downloads: stop it and leave, in the one press.
+    LeaveDownload,
 }
