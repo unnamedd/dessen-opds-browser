@@ -19,7 +19,7 @@ pub const DESCRIPTION_MAX: usize = 2048;
 pub const GENRES_MAX: usize = 6;
 const FIELD_MAX: usize = 128;
 
-/// A text field of a [`Book`], in [`MEMBERS`] order.
+/// A text field of a [`Book`], in the order of `MEMBERS`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Field {
     Title,

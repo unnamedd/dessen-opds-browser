@@ -1,7 +1,9 @@
 //! Feed pages indexed: the OPDS test catalog's three feeds and its 404, and
-//! the hand-made feeds for what it lacks (pages, search, sign-in, errors).
+//! the hand-made feeds for what it lacks (pages, sign-in, errors).
 
-use crate::common::{WINDOW, feed, fixture};
+use crate::common::{Rows, WINDOW, feed, fixture, leak, publication};
+use opds::feed::read_href;
+use opds::json::Reader;
 use opds::{Access, Error, RowKind};
 
 const HOME: &str = "https://test.opds.io/2.0/home.json";
@@ -10,20 +12,20 @@ const PUBLICATIONS: &str = "https://test.opds.io/2.0/publications.json";
 
 #[test]
 fn navigation_feed_with_every_kind_of_href() {
-    let feed = feed(
-        &fixture("test.opds.io/2.0/navigation.json"),
-        NAVIGATION,
-        WINDOW,
-    )
-    .unwrap();
+    let document = fixture("test.opds.io/2.0/navigation.json");
+    let feed = feed(&document, NAVIGATION, WINDOW).unwrap();
     assert_eq!(feed.title, "OPDS 2.0 Test Navigation");
-    assert_eq!(feed.rows.len(), 5);
+    assert_eq!(feed.rows_vec().len(), 5);
     assert!(
-        feed.rows
+        feed.rows_vec()
             .iter()
             .all(|row| row.kind == RowKind::Navigation && row.group == 0)
     );
-    let titles: Vec<_> = feed.rows.iter().map(|row| feed.title_of(row)).collect();
+    let titles: Vec<_> = feed
+        .rows_vec()
+        .iter()
+        .map(|row| leak(feed.title_of(row)))
+        .collect();
     assert_eq!(
         titles,
         [
@@ -35,9 +37,9 @@ fn navigation_feed_with_every_kind_of_href() {
         ]
     );
     let hrefs: Vec<_> = feed
-        .rows
+        .rows_vec()
         .iter()
-        .map(|row| feed.href_of(row).unwrap())
+        .map(|row| feed.href_of(row, document.as_slice()).unwrap())
         .collect();
     assert_eq!(
         hrefs,
@@ -49,17 +51,18 @@ fn navigation_feed_with_every_kind_of_href() {
             "https://test.opds.io/2.0/navigation.json",
         ]
     );
-    assert!(!feed.more && !feed.can_search() && feed.next().is_none());
+    assert!(!feed.more && !feed.has_next());
 }
 
 #[test]
 fn home_feed_with_groups() {
-    let feed = feed(&fixture("test.opds.io/2.0/home.json"), HOME, WINDOW).unwrap();
+    let document = fixture("test.opds.io/2.0/home.json");
+    let feed = feed(&document, HOME, WINDOW).unwrap();
     assert_eq!(feed.title, "OPDS 2.0 Test Catalog");
     let rows: Vec<_> = feed
-        .rows
+        .rows_vec()
         .iter()
-        .map(|row| (row.kind, row.group, feed.title_of(row)))
+        .map(|row| (row.kind, row.group, leak(feed.title_of(row))))
         .collect();
     let navigation = |title| (RowKind::Navigation, 0, title);
     let heading = |group, title| (RowKind::Heading, group, title);
@@ -93,13 +96,14 @@ fn home_feed_with_groups() {
         ]
     );
     // "See all" is the group's self link; the others have none.
-    assert_eq!(feed.href_of(&feed.rows[8]).as_deref(), Some(PUBLICATIONS));
-    assert_eq!(feed.href_of(&feed.rows[14]), None);
-    assert_eq!(feed.href_of(&feed.rows[17]), None);
-    assert!(feed.links_to(&feed.rows[8]) && feed.links_to(&feed.rows[0]));
-    assert!(!feed.links_to(&feed.rows[14]) && !feed.links_to(&feed.rows[9]));
-    let moby = &feed.rows[21];
-    assert_eq!(feed.authors_of(moby), "Herman Melville");
+    let href = |row| feed.href_of(&feed.rows_vec()[row], document.as_slice());
+    assert_eq!(href(8).as_deref(), Some(PUBLICATIONS));
+    assert_eq!(href(14), None);
+    assert_eq!(href(17), None);
+    assert!(feed.links_to(&feed.rows_vec()[8]) && feed.links_to(&feed.rows_vec()[0]));
+    assert!(!feed.links_to(&feed.rows_vec()[14]) && !feed.links_to(&feed.rows_vec()[9]));
+    let moby = &feed.rows_vec()[21];
+    assert_eq!(leak(feed.authors_of(moby)), "Herman Melville");
     assert_eq!(moby.access, Access::Download);
 }
 
@@ -108,11 +112,14 @@ fn publications_feed_with_every_edge_case() {
     let document = fixture("test.opds.io/2.0/publications.json");
     let feed = feed(&document, PUBLICATIONS, WINDOW).unwrap();
     assert_eq!(feed.title, "OPDS 2.0 Test Publications");
-    assert_eq!(feed.items, Some(14));
-    assert_eq!(feed.rows.len(), 14);
+    assert_eq!(feed.rows_vec().len(), 14);
     let row = |index: usize| {
-        let row = &feed.rows[index];
-        (feed.title_of(row), feed.authors_of(row), row.access)
+        let row = &feed.rows_vec()[index];
+        (
+            leak(feed.title_of(row)),
+            leak(feed.authors_of(row)),
+            row.access,
+        )
     };
     let download = Access::Download;
     assert_eq!(
@@ -142,15 +149,15 @@ fn publications_feed_with_every_edge_case() {
         ("All Contributors", "Jules Verne", download),
         "only authors"
     );
-    assert_eq!(row(10), ("Buy", "Jules Verne", Access::NotHere));
+    assert_eq!(row(10), ("Buy", "Jules Verne", Access::Buy));
     assert_eq!(
         row(11),
         ("Sample", "Jules Verne", Access::None),
         "a sample is not the book"
     );
-    assert_eq!(row(12), ("Subscribe", "Jules Verne", Access::NotHere));
-    assert_eq!(row(13), ("Borrow", "Jules Verne", Access::NotHere));
-    for row in &feed.rows {
+    assert_eq!(row(12), ("Subscribe", "Jules Verne", Access::Borrow));
+    assert_eq!(row(13), ("Borrow", "Jules Verne", Access::Borrow));
+    for row in &feed.rows_vec() {
         let at = usize::try_from(row.offset).unwrap();
         assert_eq!(document[at], b'{', "a publication's offset is its object");
     }
@@ -160,9 +167,12 @@ fn publications_feed_with_every_edge_case() {
 fn a_language_map_follows_the_locale() {
     let document = fixture("test.opds.io/2.0/publications.json");
     let mut window = [0; 256];
-    let mut reader = opds::json::Reader::new(document.as_slice(), &mut window);
+    let mut reader = Reader::new(document.as_slice(), &mut window);
     let feed = opds::Feed::read(&mut reader, PUBLICATIONS, "fr").unwrap();
-    assert_eq!(feed.title_of(&feed.rows[1]), "Titre en plusieurs langues");
+    assert_eq!(
+        leak(feed.title_of(&feed.rows_vec()[1])),
+        "Titre en plusieurs langues"
+    );
 }
 
 #[test]
@@ -193,77 +203,44 @@ fn a_404_page_is_not_a_feed() {
 }
 
 #[test]
-fn pages_follow_next_and_previous() {
-    let first = feed(
-        &fixture("opds.example/paged/1.json"),
-        "https://opds.example/paged/1.json",
-        WINDOW,
-    )
-    .unwrap();
+fn pages_follow_next_onto_one_list() {
+    let first_page = fixture("opds.example/paged/1.json");
+    let mut list = feed(&first_page, "https://opds.example/paged/1.json", WINDOW).unwrap();
+    let second = list.next(first_page.as_slice());
     assert_eq!(
-        first.next().as_deref(),
+        second.as_deref(),
         Some("https://opds.example/paged/2.json"),
         "after the publications"
     );
-    assert_eq!(first.previous(), None);
-    assert!(first.has_next() && !first.has_previous());
+    assert!(list.has_next());
+    assert_eq!(list.len(), 2, "facets are read past, not offered");
     assert_eq!(
-        first.first().as_deref(),
-        Some("https://opds.example/paged/1.json")
+        leak(list.authors_of(&list.rows_vec()[1])),
+        "Ben Author, Cy Author"
     );
     assert_eq!(
-        first.last().as_deref(),
-        Some("https://opds.example/paged/2.json")
-    );
-    assert_eq!(first.rows.len(), 2, "facets are read past, not offered");
-    assert_eq!(first.authors_of(&first.rows[1]), "Ben Author, Cy Author");
-    assert_eq!(
-        first.rows[1].access,
+        list.rows_vec()[1].access,
         Access::NotHere,
         "a PDF the reader cannot open"
     );
-    let second = feed(
-        &fixture("opds.example/paged/2.json"),
-        "https://opds.example/paged/2.json",
-        WINDOW,
-    )
-    .unwrap();
+    let second_page = fixture("opds.example/paged/2.json");
+    let mut window = vec![0; WINDOW];
+    let mut reader = Reader::new(second_page.as_slice(), &mut window);
+    list.append(&mut reader, &second.unwrap(), "").unwrap();
+    assert_eq!(list.pages(), 2);
+    assert_eq!(list.next(second_page.as_slice()), None);
+    assert!(!list.has_next());
+    let rows = list.rows_vec();
+    assert_eq!(rows.len(), 3, "the second page's row after the first's");
     assert_eq!(
-        second.previous().as_deref(),
-        Some("https://opds.example/paged/1.json"),
-        "rel prev"
+        (rows[2].page, rows[2].access),
+        (1, Access::Borrow),
+        "a loan"
     );
-    assert_eq!(second.next(), None);
-    assert!(second.has_previous() && !second.has_next());
-    assert_eq!(second.rows[0].access, Access::NotHere, "a loan");
-}
-
-#[test]
-fn search_expands_the_template_then_resolves_it() {
-    let first = feed(
-        &fixture("opds.example/paged/1.json"),
-        "https://opds.example/paged/1.json",
-        WINDOW,
-    )
-    .unwrap();
-    assert!(first.can_search());
-    let address = first.search(" verne ").unwrap();
-    assert_eq!(address, "https://opds.example/search?query=verne");
-    // The fixture for that URL, named as dsn's net= layout names it.
-    let results = feed(
-        &fixture("opds.example/search%3Fquery=verne"),
-        &address,
-        WINDOW,
-    )
-    .unwrap();
-    assert_eq!(results.title, "Search: verne");
+    assert_eq!(list.parts().count(), 1, "one list");
     assert_eq!(
-        results.title_of(&results.rows[0]),
-        "Voyage au centre de la Terre"
-    );
-    assert_eq!(
-        first.search("Jules Verne & co").unwrap(),
-        "https://opds.example/search?query=Jules%20Verne%20%26%20co"
+        list.base_of(1).as_deref(),
+        Some("https://opds.example/paged/2.json")
     );
 }
 
@@ -276,13 +253,68 @@ fn a_publication_document_and_a_sign_in() {
     )
     .unwrap();
     assert!(dune.publication);
-    assert!(dune.rows.is_empty());
+    assert!(dune.rows_vec().is_empty());
     let auth = feed(
         &fixture("opds.example/auth.json"),
         "https://opds.example/auth.json",
         WINDOW,
     );
     assert_eq!(auth.err(), Some(Error::NeedsSignIn));
+}
+
+/// A publication's subjects, by name: a string, an object with a name (a
+/// language map or a string), or an array of either. A name past its cap is
+/// cut; one past the cap of them all is left out. An object's first link
+/// with an href is where it leads.
+#[test]
+fn a_publications_subjects_are_kept_by_name() {
+    let subjects = |subject: &str| {
+        let document = format!(r#"{{"metadata": {{"title": "T", "subject": {subject}}}}}"#);
+        let book = publication(document.as_bytes(), 0, WINDOW).unwrap();
+        book.subjects().map(String::from).collect::<Vec<_>>()
+    };
+    assert_eq!(subjects(r#""Science Fiction""#), ["Science Fiction"]);
+    assert_eq!(
+        subjects(
+            r#"["Fiction", {"name": "Classics", "code": "C"}, {"name": {"en": "Space"}}, 7, " "]"#
+        ),
+        ["Fiction", "Classics", "Space"]
+    );
+    assert_eq!(subjects("{}"), [""; 0]);
+    let long = "n".repeat(200);
+    let many = subjects(&format!(
+        r#"["{long}", "{long}", "{long}", "{long}", "Short"]"#
+    ));
+    let cut = "n".repeat(opds::publication::SUBJECT_MAX);
+    // Two cut names and a newline are 193 bytes: a third would pass 256,
+    // and "Short" still fits.
+    assert_eq!(many, [cut.as_str(), &cut, "Short"]);
+    let seventeen = (0..17)
+        .map(|index| format!("\"{index}\""))
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(subjects(&format!("[{seventeen}]")).len(), 16, "at most 16");
+
+    let document = fixture("opds.example/dune.json");
+    let dune = publication(&document, 0, WINDOW).unwrap();
+    assert_eq!(dune.subjects().next(), Some("Science Fiction"));
+    assert_eq!(dune.subjects().count(), 7);
+    let at = dune.subject_link(0).unwrap();
+    assert_eq!(
+        read_href(document.as_slice(), at, "https://opds.example/dune.json").as_deref(),
+        Some("https://opds.example/subjects/science-fiction.json")
+    );
+    assert_eq!((dune.subject_link(1), dune.subject_link(7)), (None, None));
+
+    // The first link with an href, of a list; a link alone, or an href
+    // that is not a string, is none.
+    let linked = br#"{"metadata": {"title": "T", "subject": [{"name": "A", "links": [{"rel": "x"}, {"href": "b.json"}, {"href": "c.json"}]}, {"links": [{"href": "d.json"}], "name": "D"}, {"name": "E", "links": [{"href": 5}]}, {"name": "F", "links": {"href": "f.json"}}]}}"#;
+    let book = publication(linked, 0, WINDOW).unwrap();
+    let hrefs: Vec<_> = (0..4)
+        .map(|index| read_href(linked.as_slice(), book.subject_link(index)?, "https://h/"))
+        .collect();
+    let [second, fourth] = ["https://h/b.json", "https://h/d.json"].map(String::from);
+    assert_eq!(hrefs, [Some(second), Some(fourth), None, None]);
 }
 
 #[test]
@@ -302,7 +334,7 @@ fn an_empty_feed_is_a_feed() {
         WINDOW,
     )
     .unwrap();
-    assert!(empty.rows.is_empty());
+    assert!(empty.rows_vec().is_empty());
     assert!(!empty.publication && !empty.more);
 }
 
@@ -313,9 +345,15 @@ fn a_member_of_the_wrong_shape_is_skipped_once() {
         {"metadata": {"title": "Kept", "belongsTo": "odd", "author": "A"}, "links": 3}]}]}"#;
     let feed = feed(document, HOME, WINDOW).unwrap();
     let rows: Vec<_> = feed
-        .rows
+        .rows_vec()
         .iter()
-        .map(|row| (row.kind, feed.title_of(row), feed.authors_of(row)))
+        .map(|row| {
+            (
+                row.kind,
+                leak(feed.title_of(row)),
+                leak(feed.authors_of(row)),
+            )
+        })
         .collect();
     assert_eq!(
         rows,
@@ -324,10 +362,9 @@ fn a_member_of_the_wrong_shape_is_skipped_once() {
             (RowKind::Publication, "Kept", "A")
         ]
     );
-    let details = crate::common::publication(
+    let details = publication(
         br#"{"metadata": {"belongsTo": "odd", "title": "T", "subject": {"odd": 1}, "language": 5, "description": "D"}, "images": {}, "links": [1, "x", {"rel": "acquisition", "href": "a.epub", "type": "application/epub+zip"}]}"#,
         0,
-        HOME,
         WINDOW,
     )
     .unwrap();
@@ -346,7 +383,7 @@ fn an_opds_1_link_is_not_a_feed_here_however_long_its_type() {
         {"href": "c.json", "title": "Long JSON", "type": "application/opds+json; charset=utf-8; profile=something-long"},
         {"href": "d", "title": "Untyped"}]}"#;
     let feed = feed(document, HOME, WINDOW).unwrap();
-    let kinds: Vec<_> = feed.rows.iter().map(|row| row.kind).collect();
+    let kinds: Vec<_> = feed.rows_vec().iter().map(|row| row.kind).collect();
     assert_eq!(
         kinds,
         [
@@ -359,43 +396,12 @@ fn an_opds_1_link_is_not_a_feed_here_however_long_its_type() {
 }
 
 #[test]
-fn only_a_templated_opds_search_is_offered() {
-    let search = |link: &str| {
-        let document =
-            format!(r#"{{"metadata": {{"title": "T"}}, "navigation": [], "links": [{link}]}}"#);
-        feed(document.as_bytes(), HOME, WINDOW).unwrap().search("q")
-    };
-    assert_eq!(
-        search(r#"{"rel": "search", "href": "/s{?query}", "type": "application/opds+json", "templated": true}"#).as_deref(),
-        Some("https://test.opds.io/s?query=q")
-    );
-    assert_eq!(
-        search(
-            r#"{"rel": "search", "href": "/s{?query}", "type": "application/opensearchdescription+xml", "templated": true}"#
-        ),
-        None,
-        "an OpenSearch description is XML"
-    );
-    assert_eq!(
-        search(r#"{"rel": "search", "href": "/s", "type": "application/opds+json"}"#),
-        None,
-        "not a template"
-    );
-    assert_eq!(
-        search(r#"{"rel": "search", "href": "/s{?query}", "type": "application/opds+json"}"#)
-            .as_deref(),
-        Some("https://test.opds.io/s?query=q"),
-        "a template without `templated`"
-    );
-}
-
-#[test]
 fn a_locale_matches_its_language_and_regions_only() {
     let title = |locale: &str| {
         let document =
             br#"{"metadata": {"title": {"eng": "Three letters", "en-GB": "British", "en": "English"}}, "navigation": []}"#;
         let mut window = [0; 16];
-        let mut reader = opds::json::Reader::new(document.as_slice(), &mut window);
+        let mut reader = Reader::new(document.as_slice(), &mut window);
         opds::Feed::read(&mut reader, HOME, locale).unwrap().title
     };
     assert_eq!(
@@ -414,7 +420,9 @@ fn parts_put_the_feed_s_own_rows_first_then_each_group() {
     let parts: Vec<_> = feed
         .parts()
         .map(|part| {
-            let heading = part.heading.map(|index| feed.title_of(&feed.rows[index]));
+            let heading = part
+                .heading
+                .map(|index| leak(feed.title_of(&feed.rows_vec()[index])));
             (heading, part.publications, part.rows)
         })
         .collect();
@@ -433,7 +441,7 @@ fn parts_put_the_feed_s_own_rows_first_then_each_group() {
         .iter()
         .filter(|(heading, _, _)| heading.is_some())
         .count();
-    assert_eq!(count + headings, feed.rows.len(), "every row once");
+    assert_eq!(count + headings, feed.rows_vec().len(), "every row once");
 }
 
 #[test]
@@ -477,31 +485,4 @@ fn feed_of_nothing() -> opds::Feed {
         WINDOW,
     )
     .unwrap()
-}
-
-#[test]
-fn a_compacted_feed_keeps_its_rows_in_the_room_they_use() {
-    let mut feed = feed(
-        &fixture("test.opds.io/2.0/navigation.json"),
-        NAVIGATION,
-        WINDOW,
-    )
-    .unwrap();
-    let before: Vec<(String, Option<String>)> = feed
-        .rows
-        .iter()
-        .map(|row| (String::from(feed.title_of(row)), feed.href_of(row)))
-        .collect();
-    assert!(
-        feed.rows.capacity() >= opds::feed::ROWS_MAX,
-        "read into the fixed room"
-    );
-    feed.compact();
-    assert_eq!(feed.rows.capacity(), feed.rows.len());
-    let after: Vec<(String, Option<String>)> = feed
-        .rows
-        .iter()
-        .map(|row| (String::from(feed.title_of(row)), feed.href_of(row)))
-        .collect();
-    assert_eq!(after, before, "the same rows, titles and links");
 }

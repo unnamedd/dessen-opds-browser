@@ -39,8 +39,8 @@ impl Slot {
 /// How a page is reached.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Step {
-    /// One level deeper: a navigation row, a group's "see all", a search,
-    /// or a catalog's first page.
+    /// One level deeper: a navigation row, a group's "see all", or a
+    /// catalog's first page.
     Open,
     /// In place of the page on screen: the next or previous page, a reload,
     /// or a page Back has to fetch again.
@@ -120,10 +120,10 @@ impl Pages {
         }
     }
 
-    /// Whether the page on screen still holds its file: false once a
-    /// deeper page took it (it must be fetched again before it is read).
-    pub fn top_has_file(&self) -> bool {
-        self.pages.last().is_some_and(|page| page.file.is_some())
+    /// The file of the page on screen: none once a deeper page took it
+    /// (it must be fetched again before it is read).
+    pub fn top_file(&self) -> Option<Slot> {
+        self.pages.last().and_then(|page| page.file)
     }
 
     /// Leaves the page on screen; what to show instead, None when that was
@@ -153,7 +153,7 @@ mod tests {
     #[test]
     fn pages_alternate_two_files_and_commit_only_when_indexed() {
         let mut pages = Pages::default();
-        assert!(!pages.top_has_file(), "no page");
+        assert!(pages.top_file().is_none(), "no page");
         assert_eq!(pages.back(), None);
         assert_eq!(go(&mut pages, Step::Open, "home"), "feed0a.json");
         assert_eq!(go(&mut pages, Step::Open, "list"), "feed1a.json");
@@ -199,11 +199,11 @@ mod tests {
         );
         // p11 is on screen (feed8b); p10 (feed8a) still has its file; p9 and
         // p8 lost theirs to deeper pages.
-        assert!(pages.top_has_file());
+        assert!(pages.top_file().is_some());
         assert_eq!(pages.back(), Some(Back::Read(Slot { pair: 8, side: 0 })));
-        assert!(pages.top_has_file(), "p10 kept feed8a");
+        assert!(pages.top_file().is_some(), "p10 kept feed8a");
         assert_eq!(pages.back(), Some(Back::Fetch));
-        assert!(!pages.top_has_file(), "p9 lost its file");
+        assert!(pages.top_file().is_none(), "p9 lost its file");
         assert_eq!(pages.top().unwrap().url, "p9");
         // Fetching p9 again replaces it, into the file p10 left.
         assert_eq!(go(&mut pages, Step::Replace, "p9"), "feed8a.json");

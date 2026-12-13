@@ -1,6 +1,6 @@
 //! Publication details, read again from the offsets the index recorded.
 
-use crate::common::{WINDOW, feed, fixture, publication};
+use crate::common::{Rows, WINDOW, feed, fixture, publication};
 use opds::publication::Kind;
 use opds::{Access, Error};
 
@@ -9,9 +9,9 @@ const PUBLICATIONS: &str = "https://test.opds.io/2.0/publications.json";
 fn all() -> Vec<opds::Publication> {
     let document = fixture("test.opds.io/2.0/publications.json");
     let feed = feed(&document, PUBLICATIONS, WINDOW).unwrap();
-    feed.rows
+    feed.rows_vec()
         .iter()
-        .map(|row| publication(&document, row.offset, PUBLICATIONS, WINDOW).unwrap())
+        .map(|row| publication(&document, row.offset, WINDOW).unwrap())
         .collect()
 }
 
@@ -19,7 +19,6 @@ fn all() -> Vec<opds::Publication> {
 fn every_field_of_the_first_publication() {
     let first = &all()[0];
     assert_eq!(first.title.as_str(), "Voyage au centre de la Terre");
-    assert_eq!(first.subtitle.as_str(), "Un super sous-titre");
     assert_eq!(first.authors, ["Jules Verne"]);
     assert!(
         first
@@ -37,7 +36,6 @@ fn every_field_of_the_first_publication() {
     assert_eq!(first.publisher.as_str(), "Feedbooks");
     assert_eq!(first.published.as_str(), "1864-01-01");
     assert_eq!(first.pages, Some(251));
-    assert_eq!(first.subjects, ["Science Fiction", "Action & Aventure"]);
     assert_eq!(
         (first.series.as_str(), first.series_position.as_str()),
         ("Les classiques SF de Verne", "5")
@@ -47,21 +45,12 @@ fn every_field_of_the_first_publication() {
         "http://fr.feedbooks.com/book/1474/voyage-au-centre-de-la-terre"
     );
     assert_eq!(first.isbn(), None, "a Feedbooks URL is not an ISBN");
-    assert_eq!(first.images.len(), 2);
-    let small = &first.images[0];
-    assert_eq!(
-        small.href,
-        "https://test.opds.io/assets/centredelaterre/small.jpg"
-    );
-    assert_eq!(
-        (small.media_type.as_str(), small.width, small.height),
-        ("image/jpeg", 146, 110)
-    );
     assert_eq!(first.acquisitions.len(), 1);
-    let download = first.download().unwrap();
+    let download = first.acquisition().unwrap();
+    let document = fixture("test.opds.io/2.0/publications.json");
     assert_eq!(
-        download.href,
-        "https://test.opds.io/assets/centredelaterre/file.epub"
+        download.href(document.as_slice(), PUBLICATIONS).as_deref(),
+        Some("https://test.opds.io/assets/centredelaterre/file.epub")
     );
     assert_eq!(download.kind, Kind::OpenAccess);
     assert_eq!(first.access(), Access::Download);
@@ -72,10 +61,6 @@ fn every_shape_the_test_catalog_uses() {
     let all = all();
     assert_eq!(all[1].title.as_str(), "Title in multiple languages");
     assert_eq!(all[1].language.as_str(), "fr, en", "language as an array");
-    assert_eq!(
-        all[1].images[0].href, "https://test.opds.io/centredelaterre/small.jpg",
-        "kept as written: the catalog's own broken href (a 404)"
-    );
     assert_eq!(all[2].authors, ["Jules Verne", "Second Author"]);
     assert_eq!(all[3].authors, ["Jules Verne"]);
     assert_eq!(all[4].authors, ["Jules Verne", "Second Author"]);
@@ -83,16 +68,6 @@ fn every_shape_the_test_catalog_uses() {
         all[5].authors,
         ["Jules Verne"],
         "the other roles are not authors"
-    );
-    assert_eq!(
-        all[6].subjects,
-        ["Science Fiction"],
-        "a subject as a string"
-    );
-    assert_eq!(
-        all[7].subjects,
-        ["Fiction", "Science Fiction"],
-        "subjects as strings"
     );
     assert_eq!(
         (all[8].series.as_str(), all[8].series_position.as_str()),
@@ -103,11 +78,8 @@ fn every_shape_the_test_catalog_uses() {
         ("Prequel Series", "0.2")
     );
     let buy = &all[10].acquisitions[0];
-    assert_eq!(
-        (buy.kind, buy.price.as_str(), buy.access()),
-        (Kind::Buy, "2.99 EUR", Access::NotHere)
-    );
-    assert!(all[10].download().is_none());
+    assert_eq!((buy.kind, buy.access()), (Kind::Buy, Access::Buy));
+    assert_eq!(all[10].acquisition().map(|link| link.kind), Some(Kind::Buy));
     let sample = &all[11].acquisitions[0];
     assert_eq!(
         (sample.kind, sample.access()),
@@ -116,17 +88,16 @@ fn every_shape_the_test_catalog_uses() {
     );
     assert_eq!(all[11].access(), Access::None);
     assert_eq!(all[12].acquisitions[0].kind, Kind::Subscribe);
-    assert_eq!(all[12].acquisitions[0].price, "4.99 EUR");
     assert_eq!(all[13].acquisitions[0].kind, Kind::Borrow);
-    assert_eq!(all[13].access(), Access::NotHere);
+    assert_eq!(all[13].access(), Access::Borrow);
 }
 
 #[test]
 fn a_publication_document_with_what_cannot_be_had_here() {
     let base = "https://opds.example/dune.json";
-    let dune = publication(&fixture("opds.example/dune.json"), 0, base, WINDOW).unwrap();
+    let document = fixture("opds.example/dune.json");
+    let dune = publication(&document, 0, WINDOW).unwrap();
     assert_eq!(dune.title.as_str(), "Dune");
-    assert_eq!(dune.subtitle.as_str(), "Book \"One\"");
     assert_eq!(dune.authors, ["Frank Herbert"]);
     assert_eq!(dune.isbn().as_deref(), Some("9780441013593"));
     assert_eq!(dune.language.as_str(), "en, fr");
@@ -136,7 +107,6 @@ fn a_publication_document_with_what_cannot_be_had_here() {
         "a publisher as an object"
     );
     assert_eq!(dune.year(), "1965");
-    assert_eq!(dune.subjects, ["Science Fiction", "Classics"]);
     assert_eq!(
         (dune.series.as_str(), dune.series_position.as_str()),
         ("Dune Chronicles", "1")
@@ -153,60 +123,21 @@ fn a_publication_document_with_what_cannot_be_had_here() {
     assert_eq!(
         kinds,
         [
-            (Kind::Buy, Access::NotHere),
+            (Kind::Buy, Access::Buy),
             (Kind::Acquisition, Access::NotHere),
             (Kind::OpenAccess, Access::NotHere),
         ],
         "the first three: the preview is past the cap"
     );
     assert!(dune.acquisitions[1].indirect, "an LCP license");
-    assert_eq!(dune.acquisitions[0].price, "9.99 USD");
     assert_eq!(
-        dune.acquisitions[2].href,
-        "https://opds.example/free/dune.pdf"
+        dune.acquisitions[2]
+            .href(document.as_slice(), base)
+            .as_deref(),
+        Some("https://opds.example/free/dune.pdf")
     );
-    assert!(dune.download().is_none());
-    assert_eq!(dune.access(), Access::NotHere);
-}
-
-#[test]
-fn the_thumbnail_is_the_smallest_decodable_image_tall_enough() {
-    let dune = publication(
-        &fixture("opds.example/dune.json"),
-        0,
-        "https://opds.example/dune.json",
-        WINDOW,
-    )
-    .unwrap();
-    assert_eq!(dune.images.len(), 2, "the WebP is not kept");
-    let pick = |height| dune.thumbnail(height).map(|image| image.href.as_str());
-    assert_eq!(
-        pick(200),
-        Some("https://opds.example/covers/dune-small.jpg")
-    );
-    assert_eq!(
-        pick(300),
-        Some("https://opds.example/covers/dune-small.jpg")
-    );
-    assert_eq!(
-        pick(301),
-        Some("https://opds.example/covers/dune-large.png")
-    );
-    assert_eq!(
-        pick(2000),
-        Some("https://opds.example/covers/dune-large.png"),
-        "else the tallest"
-    );
-    assert_eq!(
-        pick(50),
-        Some("https://opds.example/covers/dune-small.jpg"),
-        "WebP cannot be decoded"
-    );
-    let first = &all()[0];
-    assert_eq!(
-        first.thumbnail(120).map(|image| image.href.as_str()),
-        Some("https://test.opds.io/assets/centredelaterre/normal.jpg")
-    );
+    assert_eq!(dune.acquisition().map(|link| link.kind), Some(Kind::Buy));
+    assert_eq!(dune.access(), Access::Buy);
 }
 
 #[test]
@@ -214,17 +145,20 @@ fn download_prefers_open_access() {
     let document = br#"{"metadata": {"title": "Two Ways"}, "links": [
         {"rel": "http://opds-spec.org/acquisition", "href": "/generic.epub", "type": "application/epub+zip"},
         {"rel": "http://opds-spec.org/acquisition/open-access", "href": "/free.epub", "type": "application/epub+zip"}]}"#;
-    let both = publication(document, 0, "https://opds.example/", WINDOW).unwrap();
+    let both = publication(document, 0, WINDOW).unwrap();
+    let href = |book: &opds::Publication, document: &[u8], base: &str| {
+        book.acquisition()?.href(document, base)
+    };
     assert_eq!(
-        both.download().unwrap().href,
-        "https://opds.example/free.epub"
+        href(&both, document, "https://opds.example/").as_deref(),
+        Some("https://opds.example/free.epub")
     );
     let generic =
         br#"{"links": [{"rel": "acquisition", "href": "g.epub", "type": "application/epub+zip"}]}"#;
-    let one = publication(generic, 0, "https://opds.example/a/", WINDOW).unwrap();
+    let one = publication(generic, 0, WINDOW).unwrap();
     assert_eq!(
-        one.download().unwrap().href,
-        "https://opds.example/a/g.epub"
+        href(&one, generic, "https://opds.example/a/").as_deref(),
+        Some("https://opds.example/a/g.epub")
     );
 }
 
@@ -232,11 +166,11 @@ fn download_prefers_open_access() {
 fn a_bad_offset_is_malformed() {
     let document = fixture("test.opds.io/2.0/publications.json");
     assert_eq!(
-        publication(&document, 5, PUBLICATIONS, WINDOW).err(),
+        publication(&document, 5, WINDOW).err(),
         Some(Error::Malformed)
     );
     assert_eq!(
-        publication(&document, 1_000_000, PUBLICATIONS, WINDOW).err(),
+        publication(&document, 1_000_000, WINDOW).err(),
         Some(Error::Malformed)
     );
 }
@@ -250,11 +184,14 @@ fn a_full_list_of_acquisitions_keeps_the_download() {
         {"rel": "http://opds-spec.org/acquisition/sample", "href": "/4", "type": "application/epub+zip"},
         {"rel": "http://opds-spec.org/acquisition/open-access", "href": "/5", "type": "application/epub+zip"},
         {"rel": "http://opds-spec.org/acquisition/open-access", "href": "/6", "type": "application/epub+zip"}]}"#;
-    let many = publication(document, 0, "https://opds.example/", WINDOW).unwrap();
+    let many = publication(document, 0, WINDOW).unwrap();
     let hrefs: Vec<_> = many
         .acquisitions
         .iter()
-        .map(|link| link.href.as_str())
+        .map(|link| {
+            link.href(document.as_slice(), "https://opds.example/")
+                .unwrap()
+        })
         .collect();
     assert_eq!(
         hrefs,
@@ -265,7 +202,7 @@ fn a_full_list_of_acquisitions_keeps_the_download() {
         ],
         "each download took, in place, the last link that was not a download"
     );
-    assert_eq!(many.download().unwrap().access(), Access::Download);
+    assert_eq!(many.acquisition().unwrap().access(), Access::Download);
 }
 
 #[test]
@@ -277,15 +214,14 @@ fn an_indirect_acquisition_is_not_a_download() {
         let document = format!(
             r#"{{"links": [{{"rel": "http://opds-spec.org/acquisition/open-access", "href": "x", "type": "application/epub+zip", "properties": {{"indirectAcquisition": {indirect}}}}}]}}"#
         );
-        let book = publication(document.as_bytes(), 0, "https://h/", WINDOW).unwrap();
+        let book = publication(document.as_bytes(), 0, WINDOW).unwrap();
         assert!(book.acquisitions[0].indirect, "{indirect}");
         assert_eq!(book.access(), Access::NotHere, "{indirect}");
-        assert!(book.download().is_none());
+        assert!(book.acquisition().is_none());
     }
     let plain = publication(
         br#"{"links": [{"rel": "open-access", "href": "x", "type": "application/epub+zip", "properties": {"indirectAcquisition": null}}]}"#,
         0,
-        "https://h/",
         WINDOW,
     )
     .unwrap();
@@ -297,36 +233,11 @@ fn an_indirect_acquisition_is_not_a_download() {
 }
 
 #[test]
-fn covers_without_a_type_go_by_their_extension() {
-    let document = br#"{"images": [
-        {"href": "a.webp"}, {"href": "b.JPG?size=small", "height": 100}, {"href": "c.png#x"},
-        {"href": "d.gif"}, {"href": "jpg"}]}"#;
-    let book = publication(document, 0, "https://h/", WINDOW).unwrap();
-    let hrefs: Vec<_> = book
-        .images
-        .iter()
-        .map(|image| image.href.as_str())
-        .collect();
-    assert_eq!(hrefs, ["https://h/b.JPG?size=small", "https://h/c.png#x"]);
-    let long = format!(
-        r#"{{"images": [{{"href": "{}.jpg", "type": "image/jpeg"}}]}}"#,
-        "p".repeat(600)
-    );
-    assert!(
-        publication(long.as_bytes(), 0, "https://h/", WINDOW)
-            .unwrap()
-            .images
-            .is_empty(),
-        "a cover href past 512 bytes"
-    );
-}
-
-#[test]
 fn a_cut_description_says_so() {
     let body =
         "a".repeat(2030) + "<a href=\\\"http://example.org/very/long\\\">link</a> &amp; more";
     let document = format!(r#"{{"metadata": {{"title": "T", "description": "{body}"}}}}"#);
-    let book = publication(document.as_bytes(), 0, "https://h/", WINDOW).unwrap();
+    let book = publication(document.as_bytes(), 0, WINDOW).unwrap();
     assert!(book.description_cut);
     let summary = book.summary(4000);
     assert!(summary.ends_with('\u{2026}'), "{summary}");
@@ -335,7 +246,6 @@ fn a_cut_description_says_so() {
     let short = publication(
         br#"{"metadata": {"description": "<p>Short.</p>"}}"#,
         0,
-        "https://h/",
         WINDOW,
     )
     .unwrap();
@@ -348,7 +258,7 @@ fn a_cut_description_says_so() {
 fn a_series_position_belongs_to_its_series() {
     let read = |series: &str| {
         let document = format!(r#"{{"metadata": {{"belongsTo": {{"series": {series}}}}}}}"#);
-        let book = publication(document.as_bytes(), 0, "https://h/", WINDOW).unwrap();
+        let book = publication(document.as_bytes(), 0, WINDOW).unwrap();
         (
             String::from(book.series.as_str()),
             String::from(book.series_position.as_str()),
@@ -367,5 +277,60 @@ fn a_series_position_belongs_to_its_series() {
         read(r#"{"name": "D", "position": 2, "position": 7}"#),
         ("D".into(), "7".into()),
         "the last position given"
+    );
+}
+
+#[test]
+fn the_cover_is_the_shortest_image_that_fills_the_box() {
+    let document = fixture("test.opds.io/2.0/publications.json");
+    // small.jpg is 110 tall, under COVER_HEIGHT; normal.jpg 346.
+    assert_eq!(opds::publication::COVER_HEIGHT, 120);
+    assert_eq!(
+        all()[0].cover(document.as_slice(), PUBLICATIONS).as_deref(),
+        Some("https://test.opds.io/assets/centredelaterre/normal.jpg"),
+        "none short enough that fills the box: the tallest"
+    );
+    let home = fixture("test.opds.io/2.0/home.json");
+    let base = "https://test.opds.io/2.0/home.json";
+    let feed = feed(&home, base, WINDOW).unwrap();
+    let moby = feed
+        .rows_vec()
+        .iter()
+        .filter(|row| row.kind == opds::RowKind::Publication)
+        .map(|row| publication(&home, row.offset, WINDOW).unwrap())
+        .find(|book| book.title.as_str() == "Moby-Dick")
+        .expect("Moby-Dick");
+    // small.jpg is 169 tall, normal.jpg 400: the shorter fills the box.
+    assert_eq!(
+        moby.cover(home.as_slice(), base).as_deref(),
+        Some("https://test.opds.io/assets/moby/small.jpg")
+    );
+}
+
+#[test]
+fn an_image_the_board_cannot_decode_is_left_out() {
+    let document = fixture("opds.example/dune.json");
+    let dune = publication(&document, 0, WINDOW).unwrap();
+    // A PNG 1200 tall, a WebP 100 tall and a JPEG 300 tall: the WebP would
+    // be the shortest, but the board does not read it.
+    assert_eq!(
+        dune.cover(document.as_slice(), "https://opds.example/dune.json")
+            .as_deref(),
+        Some("https://opds.example/covers/dune-small.jpg")
+    );
+    // A WebP that would fill the box best is passed over for the JPEG.
+    let document = br#"{"metadata": {"title": "T"}, "images": [
+        {"href": "a.webp", "type": "image/webp", "height": 150},
+        {"href": "b.jpg", "height": 300}]}"#;
+    let book = publication(document, 0, WINDOW).unwrap();
+    assert_eq!(
+        book.cover(document.as_slice(), "https://opds.example/")
+            .as_deref(),
+        Some("https://opds.example/b.jpg")
+    );
+    let none = opds::Publication::default();
+    assert_eq!(
+        none.cover(document.as_slice(), "https://opds.example/dune.json"),
+        None
     );
 }

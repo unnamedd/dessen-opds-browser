@@ -3,8 +3,8 @@
 
 use std::fmt::Write as _;
 
-use crate::common::{WINDOW, describe, feed, fixture, publication};
-use opds::feed::{AUTHORS_MAX, ROWS_MAX, TEXT_MAX, TITLE_MAX};
+use crate::common::{Rows, WINDOW, describe, feed, fixture, publication};
+use opds::feed::{AUTHORS_MAX, ROWS_MAX, TITLE_MAX};
 use opds::{Error, publication as details};
 
 const BASE: &str = "https://opds.example/big.json";
@@ -35,23 +35,24 @@ fn a_feed_larger_than_memory_keeps_its_caps_and_its_next_page() {
     assert!(document.len() > 200_000, "{}", document.len());
     let feed = feed(&document, BASE, WINDOW).unwrap();
     assert!(feed.more);
-    assert!(!feed.rows.is_empty() && feed.rows.len() <= ROWS_MAX);
+    assert!(!feed.rows_vec().is_empty() && feed.rows_vec().len() <= ROWS_MAX);
     assert_eq!(
-        feed.next().as_deref(),
+        feed.next(document.as_slice()).as_deref(),
         Some("https://opds.example/big2.json")
     );
-    for row in &feed.rows {
+    for row in &feed.rows_vec() {
         assert!(feed.title_of(row).len() <= TITLE_MAX);
         assert!(feed.authors_of(row).len() <= AUTHORS_MAX);
     }
     assert_eq!(
-        feed.authors_of(&feed.rows[0]),
+        feed.authors_of(&feed.rows_vec()[0]),
         "First Author With A Long Name, Second Author With A Long Name",
         "whole names only: the third does not fit"
     );
     // The last row kept is whole, and its details are where the index says.
-    let last = feed.rows.last().unwrap();
-    let details = publication(&document, last.offset, BASE, WINDOW).unwrap();
+    let rows = feed.rows_vec();
+    let last = rows.last().unwrap();
+    let details = publication(&document, last.offset, WINDOW).unwrap();
     assert!(
         details
             .title
@@ -68,41 +69,76 @@ fn the_href_cap() {
         let href = format!("/{}", "n".repeat(length - 1));
         let document =
             format!(r#"{{"publications": [], "links": [{{"rel": "next", "href": "{href}"}}]}}"#);
-        feed(document.as_bytes(), BASE, WINDOW).unwrap().has_next()
+        let feed = feed(document.as_bytes(), BASE, WINDOW).unwrap();
+        feed.next(document.as_bytes()).is_some()
     };
     assert!(link(512));
     assert!(!link(513));
+}
+
+/// A page's links are kept as where they are in the document, not as
+/// text: a page of long links costs its index no more, and a link is read
+/// again when followed. Read from a document that no longer has it there,
+/// a link is none, never other text.
+#[test]
+fn links_are_read_again_from_the_document() {
+    let href = format!("/{}", "n".repeat(500));
+    let document = format!(
+        r#"{{"navigation": [{{"href": "{href}", "title": "T"}}], "links": [{{"rel": "next", "href": "{href}"}}]}}"#
+    );
+    let feed = feed(document.as_bytes(), BASE, WINDOW).unwrap();
+    let whole = format!("https://opds.example{href}");
+    assert_eq!(
+        feed.href_of(&feed.rows_vec()[0], document.as_bytes()),
+        Some(whole.clone())
+    );
+    assert_eq!(feed.next(document.as_bytes()), Some(whole));
+    let blank = vec![b' '; document.len()];
+    assert_eq!(feed.href_of(&feed.rows_vec()[0], blank.as_slice()), None);
+    assert_eq!(feed.next(blank.as_slice()), None);
+}
+
+/// A summary is allocated once, at about its size: a long description
+/// is never copied whole on the way to its cut.
+#[test]
+fn a_summary_is_allocated_once() {
+    for text in ["word ".repeat(400), "x".repeat(2000), "\u{e9}".repeat(900)] {
+        let summary = opds::text::plain(&text, 100, false);
+        assert!(summary.len() <= 100 && summary.ends_with(opds::text::ELLIPSIS));
+        assert!(summary.capacity() <= 106, "{}", summary.capacity());
+    }
+    let short = opds::text::plain("<p>Short.</p>", 100, true);
+    assert_eq!(short.capacity(), 13 + 6);
 }
 
 #[test]
 fn the_row_cap() {
     let document = big_feed(ROWS_MAX + 5, "Short", r#""A""#);
     let feed = feed(&document, BASE, WINDOW).unwrap();
-    assert_eq!(feed.rows.len(), ROWS_MAX);
+    assert_eq!(feed.rows_vec().len(), ROWS_MAX);
     assert!(feed.more);
     let fits = big_feed(ROWS_MAX, "Short", r#""A""#);
     let feed = crate::common::feed(&fits, BASE, WINDOW).unwrap();
-    assert_eq!(feed.rows.len(), ROWS_MAX);
+    assert_eq!(feed.rows_vec().len(), ROWS_MAX);
     assert!(!feed.more);
 }
 
+/// Text is no longer capped by the page: each row keeps its title and
+/// authors at their caps, on the card.
 #[test]
-fn the_text_cap() {
+fn long_text_costs_the_card_not_rows() {
     let document = big_feed(ROWS_MAX, &"\u{e9}".repeat(100), LONG_NAMES);
     let feed = feed(&document, BASE, WINDOW).unwrap();
-    assert!(feed.more);
-    let text: usize = feed
-        .rows
-        .iter()
-        .map(|row| feed.title_of(row).len() + feed.authors_of(row).len())
-        .sum();
-    assert!(text <= TEXT_MAX, "{text}");
-    assert!(feed.rows.len() < ROWS_MAX, "the text cap came first");
-    let first = feed.title_of(&feed.rows[0]);
-    assert!(
-        first.len() <= TITLE_MAX && first.ends_with('\u{e9}'),
-        "cut at a character"
-    );
+    assert!(!feed.more);
+    assert_eq!(feed.len(), ROWS_MAX, "every row");
+    for row in feed.rows_vec() {
+        let first = feed.title_of(&row);
+        assert!(
+            first.len() <= TITLE_MAX && first.ends_with('\u{e9}'),
+            "cut at a character"
+        );
+        assert!(feed.authors_of(&row).len() <= AUTHORS_MAX);
+    }
 }
 
 #[test]
@@ -111,7 +147,7 @@ fn a_long_description_is_capped() {
     let document = format!(
         r#"{{"metadata": {{"title": "Long", "description": "{description}"}}, "links": []}}"#
     );
-    let long = publication(document.as_bytes(), 0, BASE, WINDOW).unwrap();
+    let long = publication(document.as_bytes(), 0, WINDOW).unwrap();
     assert!(long.description.as_str().len() <= details::DESCRIPTION_MAX);
     assert!(long.description.as_str().len() > details::DESCRIPTION_MAX - 4);
     assert!(long.description.as_str().starts_with("\u{e9}\n\""));
@@ -128,7 +164,7 @@ fn every_cut_of_a_feed_fails_cleanly() {
                 Some(Error::Malformed | Error::NotOpds)
             ),
             "cut at {end}: {:?}",
-            result.map(|feed| describe(&feed))
+            result.map(|feed| describe(&feed, &document))
         );
     }
 }
@@ -157,9 +193,9 @@ fn damaged_documents_never_panic() {
             damaged[at] = bytes[usize::try_from(noise.next() % bytes.len() as u64).unwrap()];
         }
         if let Ok(index) = feed(&damaged, BASE, 32) {
-            for row in &index.rows {
-                let _ = publication(&damaged, row.offset, BASE, 32);
-                let _ = index.href_of(row);
+            for row in &index.rows_vec() {
+                let _ = publication(&damaged, row.offset, 32);
+                let _ = index.href_of(row, damaged.as_slice());
             }
         }
         let mut window = [0; 32];
@@ -179,14 +215,9 @@ fn a_publication_has_a_bounded_heap() {
         .map(|index| {
             let rel = ["buy", "open-access"][index % 2];
             format!(
-                r#"{{"rel": "http://opds-spec.org/acquisition/{rel}", "href": "{href}", "type": "application/epub+zip", "properties": {{"price": {{"value": 12345678901234567, "currency": "ABCDEFGHIJ"}}}}}}"#
+                r#"{{"rel": "http://opds-spec.org/acquisition/{rel}", "href": "{href}", "type": "application/epub+zip"}}"#
             )
         })
-        .collect::<Vec<_>>()
-        .join(",");
-    let cover = format!("https://h/{}.jpg", "c".repeat(480));
-    let images = (0..8)
-        .map(|_| format!(r#"{{"href": "{cover}", "type": "image/jpeg", "height": 10}}"#))
         .collect::<Vec<_>>()
         .join(",");
     let names = (0..9)
@@ -194,13 +225,23 @@ fn a_publication_has_a_bounded_heap() {
         .collect::<Vec<_>>()
         .join(",");
     let field = "q".repeat(300);
+    // Seventeen subjects of 15 bytes, each with a link: sixteen fill the
+    // 256 bytes of names with their newlines, and the count's cap.
+    let subjects = (0..17)
+        .map(|_| {
+            format!(
+                r#"{{"name": "{}", "links": [{{"href": "{href}"}}]}}"#,
+                "s".repeat(15)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
     let document = format!(
-        r#"{{"metadata": {{"title": "{long}", "subtitle": "{long}", "description": "{long}", "author": [{names}], "subject": [{names}], "publisher": "{field}", "published": "{field}", "identifier": "{field}", "language": [{names}], "belongsTo": {{"series": {{"name": "{field}", "position": "{field}"}}}}}}, "links": [{links}], "images": [{images}]}}"#
+        r#"{{"metadata": {{"title": "{long}", "description": "{long}", "author": [{names}], "publisher": "{field}", "published": "{field}", "identifier": "{field}", "language": [{names}], "subject": [{subjects}], "belongsTo": {{"series": {{"name": "{field}", "position": "{field}"}}}}}}, "links": [{links}]}}"#
     );
-    let book = publication(document.as_bytes(), 0, "https://h/", WINDOW).unwrap();
+    let book = publication(document.as_bytes(), 0, WINDOW).unwrap();
     let strings = [
         &book.title,
-        &book.subtitle,
         &book.description,
         &book.language,
         &book.publisher,
@@ -208,26 +249,21 @@ fn a_publication_has_a_bounded_heap() {
         &book.identifier,
         &book.series,
         &book.series_position,
+        &book.subjects,
     ];
     // Each allocation as the heap sees it: its capacity (a `String` is 12
     // bytes on the device, held in a `Vec`).
     let mut heap: usize = strings.iter().map(|text| text.capacity()).sum();
-    for list in [&book.authors, &book.subjects] {
-        heap += list.capacity() * 12 + list.iter().map(String::capacity).sum::<usize>();
-    }
-    heap += book.images.capacity() * 44
-        + book
-            .images
-            .iter()
-            .map(|image| image.href.capacity() + image.media_type.capacity())
-            .sum::<usize>();
-    heap += book.acquisitions.capacity() * 48
-        + book
-            .acquisitions
-            .iter()
-            .map(|link| link.href.capacity() + link.media_type.capacity() + link.price.capacity())
-            .sum::<usize>();
-    assert_eq!((book.images.len(), book.acquisitions.len()), (2, 3));
+    heap += book.authors.capacity() * 12 + book.authors.iter().map(String::capacity).sum::<usize>();
+    heap += book.acquisitions.capacity() * 12;
+    heap += book.subject_links.capacity() * 4;
+    assert_eq!(book.acquisitions.len(), 3);
+    assert_eq!(book.subject_links.len(), 16);
+    let download = book
+        .acquisition()
+        .unwrap()
+        .href(document.as_bytes(), "https://h/");
+    assert_eq!(download, Some(href.clone()), "read from the document");
     println!("worst-case publication heap: {heap} bytes");
     assert!(heap <= 8 * 1024, "{heap} bytes");
 }
@@ -269,6 +305,6 @@ fn a_card_error_is_a_storage_error() {
         Some(Error::Storage),
         "a file that cannot be read at all"
     );
-    let book = details::Publication::read(&mut Reader::at(&failing, &mut window, 0), BASE, "");
+    let book = details::Publication::read(&mut Reader::at(&failing, &mut window, 0), "");
     assert_eq!(book.err(), Some(Error::Storage));
 }

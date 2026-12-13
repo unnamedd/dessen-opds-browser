@@ -4,6 +4,8 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use crate::utf8;
+
 /// The ellipsis a cut text ends with.
 pub const ELLIPSIS: char = '\u{2026}';
 
@@ -19,7 +21,11 @@ pub const ELLIPSIS: char = '\u{2026}';
 /// ellipsis.
 pub fn plain(text: &str, max: usize, cut: bool) -> String {
     let bytes = text.as_bytes();
-    let mut out = String::new();
+    // Allocated once: the text never grows (a tag or an entity is longer
+    // than what it becomes), it is cut a little past `max`, and an
+    // ellipsis may end it.
+    let room = bytes.len().min(max) + 2 * ELLIPSIS.len_utf8();
+    let mut out = String::with_capacity(room);
     let mut pending = Gap::None;
     let mut at = 0;
     while at < bytes.len() && out.len() <= max {
@@ -31,8 +37,14 @@ pub fn plain(text: &str, max: usize, cut: bool) -> String {
             .map_or(bytes.len(), |found| at + found);
         if run > at {
             gap(&mut out, &mut pending);
-            out.push_str(&text[at..run]);
-            at = run;
+            // Past `max` the rest is cut off anyway: up to the boundary of
+            // the character that crosses it.
+            let mut end = run.min(at + max + 1 - out.len());
+            while !text.is_char_boundary(end) {
+                end += 1;
+            }
+            out.push_str(text.get(at..end).unwrap_or(""));
+            at = end;
             continue;
         }
         let rest = &bytes[at..];
@@ -151,6 +163,17 @@ fn is_block(tag: &[u8]) -> bool {
     end > 0 && BLOCKS.windows(word.len()).any(|window| window == word)
 }
 
+/// The named entities decoded, and what each stands for.
+const NAMED: [(&[u8], char); 7] = [
+    (b"amp", '&'),
+    (b"lt", '<'),
+    (b"gt", '>'),
+    (b"quot", '"'),
+    (b"apos", '\''),
+    (b"nbsp", ' '),
+    (b"hellip", ELLIPSIS),
+];
+
 /// The entity `text` starts with (`&amp;`, `&#233;`, `&#xE9;`...): its
 /// character and length.
 fn entity(text: &[u8]) -> Option<(char, usize)> {
@@ -159,16 +182,7 @@ fn entity(text: &[u8]) -> Option<(char, usize)> {
     }
     let end = text.iter().take(10).position(|&byte| byte == b';')?;
     let name = &text[1..end];
-    let named: [(&[u8], char); 7] = [
-        (b"amp", '&'),
-        (b"lt", '<'),
-        (b"gt", '>'),
-        (b"quot", '"'),
-        (b"apos", '\''),
-        (b"nbsp", ' '),
-        (b"hellip", ELLIPSIS),
-    ];
-    if let Some(&(_, character)) = named.iter().find(|(known, _)| *known == name) {
+    if let Some(&(_, character)) = NAMED.iter().find(|(known, _)| *known == name) {
         return Some((character, end + 1));
     }
     let (radix, digits) = match name {
@@ -209,12 +223,6 @@ pub fn shorten(text: &mut String, max: usize) {
     text.push(ELLIPSIS);
 }
 
-/// A line break, as a predicate: `split('\n')` links core's searcher for a
-/// `char` pattern (memchr and UTF-8 encoding), about 500 bytes more.
-fn is_line_break(character: char) -> bool {
-    character == '\n'
-}
-
 /// Plain paragraphs (from [`plain`]) in pieces of at most about `max`
 /// bytes, for a screen that pages between whole pieces: a paragraph is a
 /// piece, and a longer one is cut after the last sentence that fits (else
@@ -222,7 +230,7 @@ fn is_line_break(character: char) -> bool {
 pub fn pieces(text: &str, max: usize) -> Vec<String> {
     let max = max.max(1);
     let mut pieces = Vec::new();
-    for paragraph in text.split(is_line_break) {
+    for paragraph in utf8::split(text, b'\n') {
         let mut rest = paragraph.trim_ascii();
         while !rest.is_empty() {
             let end = if rest.len() <= max {
@@ -230,8 +238,11 @@ pub fn pieces(text: &str, max: usize) -> Vec<String> {
             } else {
                 cut_at(rest, max)
             };
-            pieces.push(String::from(rest[..end].trim_ascii_end()));
-            rest = rest[end..].trim_ascii_start();
+            let Some((piece, after)) = rest.split_at_checked(end) else {
+                break;
+            };
+            pieces.push(String::from(piece.trim_ascii_end()));
+            rest = after.trim_ascii_start();
         }
     }
     pieces
@@ -255,7 +266,9 @@ fn cut_at(text: &str, max: usize) -> usize {
         end -= 1;
     }
     if end == 0 {
-        end = text.chars().next().map_or(text.len(), char::len_utf8);
+        end = (1..text.len())
+            .find(|&at| text.is_char_boundary(at))
+            .unwrap_or(text.len());
     }
     end
 }
@@ -264,7 +277,7 @@ fn cut_at(text: &str, max: usize) -> usize {
 pub fn year(date: &str) -> &str {
     let date = date.trim_ascii();
     let digits = date.bytes().take_while(u8::is_ascii_digit).count();
-    if digits == 4 { &date[..4] } else { "" }
+    date.get(..4).filter(|_| digits == 4).unwrap_or("")
 }
 
 #[cfg(test)]

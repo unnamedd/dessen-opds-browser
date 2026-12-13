@@ -1,7 +1,6 @@
 //! URLs: an href resolved against the document it came from (RFC 3986 5.2,
-//! without normalising case or percent-encoding), percent-encoding for a
-//! query, and search templates expanded (RFC 6570, the expressions an OPDS
-//! search link uses).
+//! without normalising case or percent-encoding), and percent-encoding for
+//! a query.
 //!
 //! Every URL made here is plain ASCII: a byte a URI cannot hold (a space, a
 //! control, a quote, a brace, anything not ASCII) is percent-encoded as it
@@ -167,6 +166,23 @@ pub fn is_web(url: &str) -> bool {
         && authority > scheme + 2
 }
 
+/// Whether `first` and `second` are absolute and on the same origin: the
+/// same scheme, user, host and port, written alike (letters in any case).
+/// What decides where a catalog's sign-in may go.
+pub fn same_origin(first: &str, second: &str) -> bool {
+    match (origin(first), origin(second)) {
+        (Some(one), Some(other)) => one.eq_ignore_ascii_case(other),
+        _ => false,
+    }
+}
+
+/// An absolute URL's scheme and authority (`https://host:port`).
+fn origin(url: &str) -> Option<&[u8]> {
+    let bytes = url.as_bytes();
+    let [scheme, authority, ..] = split(bytes);
+    (scheme > 0 && authority > scheme + 2).then(|| &bytes[..authority])
+}
+
 /// The host of an absolute URL (without user, password or port), or "".
 pub fn host(url: &str) -> &str {
     let bytes = url.as_bytes();
@@ -205,73 +221,6 @@ pub fn push_encoded(out: &mut String, text: &str) {
             out.push(char::from(byte));
         } else {
             push_hex(out, byte);
-        }
-    }
-}
-
-/// Expands a search template (RFC 6570 levels 1 to 3) with `query` as the
-/// value of `query` (and of `searchTerms`, an `OpenSearch` name); every other
-/// variable is undefined, so it and its operator's prefix vanish. A
-/// template with no expressions is returned as written.
-pub fn expand(template: &str, query: &str) -> String {
-    let template = template.trim_ascii().as_bytes();
-    let mut out = String::new();
-    let mut at = 0;
-    while let Some(&byte) = template.get(at) {
-        let close = if byte == b'{' {
-            template[at..].iter().position(|&end| end == b'}')
-        } else {
-            None
-        };
-        if let Some(length) = close {
-            expression(&mut out, &template[at + 1..at + length], query);
-            at += length + 1;
-        } else {
-            push_clean(&mut out, &[byte]);
-            at += 1;
-        }
-    }
-    out
-}
-
-/// One `{...}` expression.
-fn expression(out: &mut String, expression: &[u8], query: &str) {
-    // RFC 6570's operators, and for each: what comes first and between
-    // values (0 for nothing). From `;` on they name the variable; `+` and
-    // `#` leave reserved characters.
-    const OPERATORS: &[u8] = b"+#./;?&";
-    const FIRST: &[u8; 8] = b"\0\0#./;?&";
-    const BETWEEN: &[u8; 8] = b",,,./;&&";
-    let operator = expression
-        .first()
-        .and_then(|&byte| OPERATORS.iter().position(|&known| known == byte))
-        .map_or(0, |at| at + 1);
-    let variables = &expression[usize::from(operator > 0)..];
-    let mut lead = FIRST[operator];
-    for variable in variables.split(|&byte| byte == b',') {
-        let end = variable
-            .iter()
-            .position(|&byte| byte == b':' || byte == b'*')
-            .unwrap_or(variable.len());
-        let name = &variable[..end];
-        if name != b"query" && name != b"searchTerms" {
-            continue;
-        }
-        if lead != 0 {
-            out.push(char::from(lead));
-        }
-        lead = BETWEEN[operator];
-        if operator >= 5 {
-            push_clean(out, name);
-            if query.is_empty() && operator == 5 {
-                continue;
-            }
-            out.push('=');
-        }
-        if operator == 1 || operator == 2 {
-            push_clean(out, query.as_bytes());
-        } else {
-            push_encoded(out, query);
         }
     }
 }
@@ -391,47 +340,28 @@ mod tests {
         assert_eq!(host("home.json"), "");
     }
 
+    /// A sign-in goes only where its catalog is: the same scheme, host and
+    /// port, never another host, a sub-domain, or plain http.
     #[test]
-    fn templates() {
-        let query = "Jules Verne & co";
-        let encoded = "Jules%20Verne%20%26%20co";
-        for (template, expected) in [
-            ("/search{?query}", alloc::format!("/search?query={encoded}")),
-            (
-                "/search?x=1{&query}",
-                alloc::format!("/search?x=1&query={encoded}"),
-            ),
-            ("/s/{query}", alloc::format!("/s/{encoded}")),
-            (
-                "/s{?query,page,count}",
-                alloc::format!("/s?query={encoded}"),
-            ),
-            ("/s{?page,query}", alloc::format!("/s?query={encoded}")),
-            ("/s{?page}", "/s".into()),
-            ("/s?q={searchTerms}", alloc::format!("/s?q={encoded}")),
-            ("/s{/query}", alloc::format!("/s/{encoded}")),
-            ("/s{;query}", alloc::format!("/s;query={encoded}")),
-            ("/s{+query}", "/sJules%20Verne%20&%20co".into()),
-            ("/s{#query}", "/s#Jules%20Verne%20&%20co".into()),
-            ("/s{?query:3}", alloc::format!("/s?query={encoded}")),
-            ("/plain", "/plain".into()),
-            ("/broken{?query", "/broken%7B?query".into()),
-        ] {
-            assert_eq!(expand(template, query), expected, "{template}");
-        }
-        assert_eq!(expand("/s{?query}", "café"), "/s?query=caf%C3%A9");
+    fn origins() {
+        let catalog = "https://books.test/opds/root.json";
+        assert!(same_origin(catalog, "https://books.test/covers/1.jpg?x=1"));
+        assert!(same_origin(catalog, "HTTPS://Books.Test"));
+        assert!(same_origin(catalog, "https://books.test#top"));
+        assert!(!same_origin(catalog, "http://books.test/opds/root.json"));
+        assert!(!same_origin(catalog, "https://books.test:8443/opds"));
+        assert!(!same_origin(catalog, "https://books.test.evil/opds"));
+        assert!(!same_origin(catalog, "https://cdn.books.test/1.jpg"));
+        assert!(!same_origin(catalog, "https://api.metadata.dev/books"));
+        assert!(!same_origin(catalog, "https://user@books.test/opds"));
+        assert!(!same_origin(catalog, "/opds/root.json"));
+        assert!(!same_origin("https://", "https://"));
     }
 
     #[test]
-    fn a_relative_template_is_expanded_then_resolved() {
-        let base = "https://test.opds.io/2.0/home.json";
-        assert_eq!(
-            resolve(base, &expand("search{?query}", "dune")),
-            "https://test.opds.io/2.0/search?query=dune"
-        );
-        assert_eq!(
-            resolve(base, &expand("{?query}", "dune")),
-            "https://test.opds.io/2.0/home.json?query=dune"
-        );
+    fn a_query_value_is_encoded() {
+        let mut out = String::from("?title=");
+        push_encoded(&mut out, "Jules Verne & co/caf\u{e9}-1.0_~");
+        assert_eq!(out, "?title=Jules%20Verne%20%26%20co%2Fcaf%C3%A9-1.0_~");
     }
 }
