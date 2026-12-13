@@ -1,4 +1,5 @@
 {
-  "title": "Opds Browser",
-  "description": "A full featured OPDS Browser for CrossPoint"
+  "title": "OPDS Browser",
+  "description": "A full featured OPDS Browser for CrossPoint",
+  "requires": ["psram"]
 }

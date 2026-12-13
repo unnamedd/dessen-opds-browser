@@ -29,7 +29,7 @@ inspect = ["xpui/inspect", "xpui-dessen/inspect"]
 [dependencies]
 xpui = { git = "https://github.com/XPUI-Framework/xpui-framework", branch = "main" }
 xpui-dessen = { git = "https://github.com/XPUI-Framework/xpui-backends", branch = "main" }
-dessen = { git = "https://github.com/Free-Ink/dessen", branch = "master", features = ["heap"] }
+xpui-chrome = { git = "https://github.com/XPUI-Framework/xpui-chrome", branch = "main" }
 # The data layer: OPDS feeds, publications, URLs, metadata.dev, in plain Rust
 # with host tests (crates/opds). No xpui and no dessen in it.
 opds = { path = "crates/opds" }
@@ -64,3 +64,12 @@ panic = "abort"
 
 [profile.dev]
 panic = "abort"
+
+# The memory the app may use, in bytes: `dsn check` fails when one of them
+# grows past its number plus the slack. `dsn report --update-budget` writes it.
+[package.metadata.dessen.budget]
+asks = 120048
+code = 98696
+heap_peak = 8344
+stack_peak = 2756
+slack = 256

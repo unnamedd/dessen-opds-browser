@@ -1,6 +1,13 @@
-# Every app is a dessen image: RV32IM (the VM decodes no compressed
-# instructions), linked by dessen's link script, in at most the 64 KB a dessen
-# app gets: the link fails past APP_MEM.
+# Every app is a dessen image: RV32IMC (compressed instructions, about a
+# quarter smaller than RV32IM; riscv32im-unknown-none-elf here and in
+# rust-toolchain.toml also runs on a VM built without them), linked by
+# dessen's link script: the link fails past APP_MEM.
+#
+# This app asks for about 116 KB, more than the 64 KB a dessen app links in,
+# so it requires psram (app.json) and runs on PSRAM boards only until code
+# runs from outside RAM (TASK-163). It links at 160 KB: the release build and
+# the test build `dsn test` makes (with `inspect` and panic messages, about
+# 15 KB more) both fit; 128 KB holds only the first.
 #
 # Building against local checkouts of xpui, xpui-backends or dessen: put a
 # [patch] table in .cargo/local.toml (keep it out of git). Without it the git
@@ -8,9 +15,9 @@
 include = [{ path = "local.toml", optional = true }]
 
 [build]
-target = "riscv32im-unknown-none-elf"
+target = "riscv32imc-unknown-none-elf"
 
-[target.riscv32im-unknown-none-elf]
+[target.riscv32imc-unknown-none-elf]
 rustflags = [
     "-C", "link-arg=-Tdessen.ld",
     "-C", "link-arg=--defsym=APP_MEM=65536",
@@ -21,8 +28,15 @@ rustflags = [
     "-C", "link-arg=--icf=all",
     # Inline a little more than opt-level "z" does: an xpui app is built from
     # small shared pieces, and folding the small ones into their one or two
-    # callers costs less than the calls (smaller, and faster on the VM). 23 is
-    # the smallest of 20 to 26 on Rust 1.100; measure that range again when
-    # the toolchain moves (`dsn check` warns when this line is missing).
-    "-C", "llvm-args=-inline-threshold=23",
+    # callers costs less than the calls (smaller, and faster on the VM). For
+    # rv32imc on Rust 1.100, 16 to 20 give the smallest image of 0 to 40 (one
+    # and the same; 23 was the smallest for rv32im); measure 10 to 30 again
+    # when the toolchain moves (`dsn check` warns when this line is missing).
+    "-C", "llvm-args=-inline-threshold=20",
 ]
+
+# The 160 KB, in a table of its own: cargo joins a target.'cfg(..)' table's
+# flags after target.<triple>'s, lld keeps the last --defsym of a symbol, and
+# `dsn test` replaces target.<triple>'s flags for its test build, not these.
+[target.'cfg(target_arch = "riscv32")']
+rustflags = ["-C", "link-arg=--defsym=APP_MEM=163840"]

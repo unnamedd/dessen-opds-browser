@@ -1,0 +1,6 @@
+# dsn's settings for this app, before the global ones: paths are relative to
+# this folder. `dsn config` shows them, `dsn config set KEY VALUE` changes them.
+[firmware]
+picco = "firmware-images/picco"
+x3 = "firmware-images/default"
+x4pro = "firmware-images/x4pro"
