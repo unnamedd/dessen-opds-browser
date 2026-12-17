@@ -23,9 +23,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Free-Ink/dessen-cli/actions/dessen-test@main
-        # Temporary: improvements-on-sdk until its pull request is merged into master.
-        with:
-          dessen: improvements-on-sdk
 
   data:
     runs-on: ubuntu-24.04
