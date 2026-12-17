@@ -1,0 +1,13 @@
+{
+  "metadata": {
+    "@type": "http://schema.org/Book",
+    "title": "Les Indes noires",
+    "author": "Jules Verne",
+    "description": "<p>A mine under Scotland.</p>"
+  },
+  "links": [
+    {"rel": "self", "href": "stalled.json", "type": "application/opds-publication+json"},
+    {"rel": "http://opds-spec.org/acquisition/open-access", "href": "/books/indes.epub", "type": "application/epub+zip"}
+  ],
+  "images": [{"href": "/covers/stalled.jpg", "type": "image/jpeg", "height": 169}]
+}

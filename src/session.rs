@@ -94,7 +94,7 @@ impl Session {
     }
 
     /// The page at `address`, one level deeper than the page on screen,
-    /// asked for with the `accept` line (`http::FEED_ACCEPT` for a feed,
+    /// asked for with the `accept` header (`http::FEED_ACCEPT` for a feed,
     /// `http::PUB_ACCEPT` for a publication's document). A failure leaves
     /// the stack as it was.
     pub fn open(&self, address: &str, accept: &'static str) -> Result<Page, Error> {

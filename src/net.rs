@@ -4,17 +4,18 @@
 //! carries out what `opds` decides (which file, which lookup, what an error
 //! code means): that is all tested on the host.
 //!
-//! Every document is fetched to a file with `dsn_http_request_to_sd` (it
-//! follows redirects, keeps nothing in app memory, and keeps the answer's
-//! head, so a failure says why; a feed asks for OPDS 2 with an `Accept`
-//! line, as Calibre needs) and read back through a
-//! [`WINDOW`]-byte window; a book is downloaded to where the firmware's
-//! catalog keeps books, the same way. Feed pages go to the files [`Pages`] picks,
-//! so Back reads a file instead of the network; a list's next pages and its
-//! rows go beside its first page's ([`page_file`], [`CardRows`]);
-//! `metadata.json` holds the last lookup.
+//! Every document is fetched to a file with dessen's `Request::save_to`
+//! (`dsn_fetch_to_sd`: it follows redirects and keeps nothing in app
+//! memory; a feed asks for OPDS 2 with an `Accept` header, as Calibre
+//! needs) and read back through a [`WINDOW`]-byte window; a book is
+//! downloaded to where the firmware's catalog keeps books, the same way.
+//! Feed pages go to the files [`Pages`] picks, so Back reads a file instead
+//! of the network; a list's next pages and its rows go beside its first
+//! page's ([`page_file`], [`CardRows`]); `cache-metadata.json` holds the last
+//! lookup. All of them are flat in the app's own folder (dessen's
+//! `files::cache` and `files::config`).
 //!
-//! [`Fetched`] is the seam for the planned "fetch v2" call (status, final URL
+//! [`Fetched`] is the seam for a later "fetch v2" call (status, final URL
 //! after redirects, content type): today only what the request reports is
 //! filled, the rest is `None`.
 
@@ -27,15 +28,17 @@ use opds::feed::RowStore;
 use opds::json::{Reader, Source};
 use opds::metadata::{self, Book};
 use opds::pages::{Pages, Step};
-use opds::{Error, Feed, Publication, code, download, http, url, utf8};
-use xpui::{Popup, ShownPopup};
-use xpui_dessen::system;
+use opds::{Error, Feed, Publication, code, http, text, url, utf8};
+use xpui::{Popup, ShownPopup, join};
+use xpui_dessen::{files, system};
 
+mod cover;
 mod downloads;
 mod request;
 mod saved;
 
-pub use downloads::{Download, Progress, Started, downloaded, open_book, start};
+pub use cover::{fetch_cover, kept_cover};
+pub use downloads::{download, downloaded, open_book};
 pub use saved::{load_catalogs, save_catalogs};
 
 use request::request;
@@ -70,7 +73,7 @@ pub struct Fetched {
     pub file: File,
     /// The URL asked for.
     pub requested: String,
-    /// The `Accept` line it was asked with (`http::FEED_ACCEPT`,
+    /// The `Accept` header it was asked with (`http::FEED_ACCEPT`,
     /// `http::PUB_ACCEPT`, or none): asked again the same way.
     pub accept: &'static str,
     /// The HTTP status; `None` today (a non-2xx answer is an error).
@@ -120,8 +123,15 @@ pub fn connect() -> Result<(), Error> {
 
 /// Joins Wi-Fi, then shows `message` over the screen for the work that
 /// follows: "Connecting to Wi-Fi" and the message are never up at once.
-/// Keep what it answers until the work is done.
+/// Once Wi-Fi is joined the message goes up first, so the screen opened
+/// just before reaches the panel with it, in one refresh. Keep what it
+/// answers until the work is done.
 pub fn connected(message: &str) -> Result<ShownPopup<'_>, Error> {
+    if JOINED.load(Ordering::Relaxed) {
+        let shown = Popup::new(message).show();
+        connect()?;
+        return Ok(shown);
+    }
     connect()?;
     Ok(Popup::new(message).show())
 }
@@ -137,49 +147,32 @@ pub fn locale() -> String {
         .collect()
 }
 
-/// `name` in the app's settings folder (`/.config/<app>`): what it keeps.
+/// `name` among the app's settings, flat in its own folder
+/// (`<app folder>/<name>`): what it keeps.
 pub fn config_file(name: &[u8]) -> Result<File, Error> {
-    folder_file(system::DSN_FOLDER_CONFIG, name)
+    let path = files::config(name).map_err(|_| Error::Storage)?;
+    Ok(File {
+        path: path.to_vec(),
+    })
 }
 
-/// `name` in the app's cache (`/.config/<app>/cache`): what can be fetched
-/// again (pages, their indexes, the cover, a book's metadata).
+/// `name` in the app's cache, flat in its own folder
+/// (`<app folder>/cache-<name>`): what can be fetched again (pages, their
+/// indexes, a book's metadata, covers).
 pub fn cache_file(name: &[u8]) -> Result<File, Error> {
-    folder_file(system::DSN_FOLDER_CACHE, name)
+    let path = files::cache(name).map_err(|_| Error::Storage)?;
+    Ok(File {
+        path: path.to_vec(),
+    })
 }
 
-/// `name` in one of the app's own folders, which the reader makes.
-fn folder_file(kind: i32, name: &[u8]) -> Result<File, Error> {
-    let mut folder = [0; 256];
-    let length = usize::try_from(system::dsn_fs_folder(kind, b"", &mut folder))
-        .map_err(|_| Error::Storage)?;
-    let mut path = folder.get(..length).ok_or(Error::Storage)?.to_vec();
-    if path.last() != Some(&b'/') {
-        path.push(b'/');
-    }
-    path.extend_from_slice(name);
-    Ok(File { path })
-}
-
-/// Fetches the cover image at `address` into the app's cache, over the one
-/// fetched before: one cover is kept, the book on screen's. `None` on any
-/// failure: a cover is never more than a picture. Wi-Fi is joined first,
-/// by [`connected`].
-pub fn cover(address: &str, sign_in: Option<&SignIn>) -> Option<File> {
-    let file = cache_file(b"cover").ok()?;
-    request(address, &file.path, sign_in, "").ok()?;
-    let mut head = [0; 4];
-    let read = usize::try_from(system::dsn_fs_read_at(&file.path, 0, &mut head)).ok()?;
-    download::is_picture(&head[..read.min(head.len())]).then_some(file)
-}
-
-/// A catalog's sign-in: the `Authorization` line its saved user name and
+/// A catalog's sign-in: the `Authorization` header its saved user name and
 /// password make, for requests to its own origin only.
 pub struct SignIn {
     /// The catalog's address: a request goes signed only to its origin.
     catalog: String,
-    /// `Authorization: Basic ...`.
-    line: String,
+    /// The header's value, `Basic ...`.
+    value: String,
 }
 
 impl SignIn {
@@ -188,7 +181,7 @@ impl SignIn {
     pub fn of(catalog: &Catalog) -> Option<SignIn> {
         (!catalog.username.is_empty()).then(|| SignIn {
             catalog: catalog.url.clone(),
-            line: http::authorization(&catalog.username, &catalog.password),
+            value: http::authorization(&catalog.username, &catalog.password),
         })
     }
 }
@@ -324,17 +317,25 @@ pub fn publication(document: &File, offset: u32, locale: &str) -> Result<Publica
 }
 
 /// Asks for a line of text with the firmware's keyboard, under `prompt`,
-/// starting from `initial` (empty: an empty keyboard): what was typed,
-/// spaces at its ends left out, empty when nothing was; None when the
-/// reader cancels.
+/// which says `initial` too when there is one: "Username (now: ann)", as
+/// the keyboard opens empty. What was typed, spaces at its ends left out,
+/// empty when nothing was; None when the reader cancels.
 pub fn ask(prompt: &str, initial: &str) -> Option<String> {
+    let mut asked = String::from(prompt);
+    if !initial.is_empty() {
+        let mut now = String::from(initial);
+        text::shorten(&mut now, NOW_MAX);
+        asked = join!(asked.as_str(), " (now: ", now.as_str(), ")");
+    }
     let mut typed = [0; 512];
-    let asked = system::dsn_text_input_with(prompt.as_bytes(), initial.as_bytes(), &mut typed);
-    let length = usize::try_from(asked).ok()?;
+    let length = usize::try_from(system::dsn_text_input(asked.as_bytes(), &mut typed)).ok()?;
     let mut text = String::new();
     utf8::push(&mut text, typed.get(..length)?.trim_ascii());
     Some(text)
 }
+
+/// The most of a field's value a prompt shows, in bytes.
+const NOW_MAX: usize = 36;
 
 /// The lookups to try for a publication on metadata.dev, in order: give
 /// them to [`lookup`].

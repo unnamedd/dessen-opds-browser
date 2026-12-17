@@ -39,12 +39,6 @@ pub fn problem(error: Error) -> Problem {
             false,
         ),
         Error::WrongSignIn => ("Could Not Sign In", "Wrong username or password.", false),
-        Error::Refused => ("Access Refused", "This server refused access.", false),
-        Error::SignInUnsupported => (
-            "Sign-In Not Supported",
-            "This server asks for a sign-in method the app can't use.",
-            false,
-        ),
         Error::NotFound => (
             "Not Found",
             "metadata.dev knows nothing more about this book.",

@@ -45,16 +45,12 @@ pub enum Error {
     NotOpds,
     /// The JSON broke off or broke the grammar (a cut download).
     Malformed,
-    /// The server asks to sign in first (a 401, or an OPDS authentication
-    /// document), and no user name was sent.
+    /// The server asks to sign in first (a 401 or a 403, or an OPDS
+    /// authentication document), and no user name was sent.
     NeedsSignIn,
-    /// The server refused the user name and password sent (a 401).
+    /// The server refused the user name and password sent (a 401 or a
+    /// 403: the device does not tell them apart).
     WrongSignIn,
-    /// The server refuses access whoever asks (a 403).
-    Refused,
-    /// The server answered a signed request with a 400: it wants a sign-in
-    /// the app does not make (Digest, a token), not Basic.
-    SignInUnsupported,
     /// metadata.dev knows no such book.
     NotFound,
     /// The request failed: no connection, a DNS or TLS error, or an answer
@@ -73,8 +69,8 @@ pub enum Error {
     /// The answer is not what the service sends (metadata.dev answered
     /// with something that is not a JSON object).
     BadAnswer,
-    /// The reader stopped the fetch on the board's own download screen:
-    /// nothing to say (see [`Error::is_said`]).
+    /// The reader stopped the fetch with Back or Home: nothing to say (see
+    /// [`Error::is_said`]).
     Cancelled,
 }
 
@@ -86,7 +82,7 @@ pub mod code {
     pub const TOO_BIG: i32 = -3;
     pub const UNAVAILABLE: i32 = -4;
     pub const DENIED: i32 = -5;
-    pub const CANCELLED: i32 = -8;
+    pub const CANCELLED: i32 = -6;
 }
 
 impl Error {

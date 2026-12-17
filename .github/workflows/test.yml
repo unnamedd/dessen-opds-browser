@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      # rustup reads rust-toolchain.toml (channel, components, the RV32IMC
+      # rustup reads rust-toolchain.toml (channel, components, the RV32IM
       # target) on the first cargo call.
       - name: Data layer tests and clippy (host)
         working-directory: crates/opds

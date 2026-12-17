@@ -1511,3 +1511,220 @@ Cost: what a list holds is 1,442, 1,444 and 1,442 bytes on the host for
 rises by about 0.7 to 1.2 KB, the app's peak (caps) 8,344 to 8,864 B of
 10,416; stack peak unchanged (2,756 B); image +604 B. 366 walks, 0
 failed, no golden changed.
+
+# On dessen's app-side layer (2026-12-14)
+
+decision-27 took dessen's firmware ABI back to its pull request's call set
+(`fs_folder`, `text_input_with`, `http_request_to_sd`,
+`http_response_head`, `download_start/status/cancel` and `image_draw` are
+gone) and put what they did into the SDKs. The user: OPDS is mainly a
+test of that layer, and losing features is fine. This supersedes what
+the sections above say of downloads, covers, the folders and the request's
+head.
+
+What changed:
+
+- **Target: RV32IM** (`riscv32im-unknown-none-elf`), what a device's VM
+  runs by default (`DVM_RVC=0`). `.cargo/config.toml` and
+  `rust-toolchain.toml`; `-inline-threshold=23` (21 to 25 give one and the
+  same smallest image of 10 to 30 on Rust 1.100).
+- **Requests**: every request is dessen's `http::Request::get(url)
+  .header(..).save_to(path)` (`dsn_fetch_to_sd`), through `xpui_dessen`'s
+  re-export (`src/net/request.rs`): feeds and publication documents with an
+  `Accept` header, the catalog's `Authorization` only on its own origin,
+  More Info's lookups, books. The app puts XPUI's network sign up round
+  the call itself (`xpui::host::set_network_activity`), as the layer's
+  calls are not `system`'s signed ones. Header values now (`FEED_ACCEPT`,
+  `PUB_ACCEPT`, `http::authorization` give the value, not the line).
+- **Why it failed** comes from the layer's `Error` alone (`code_of`, then
+  `opds::http::failed(code, sent)`): DENIED is a sign-in wanted, or the
+  wrong one when one was sent; CANCELLED (now -6) is said nowhere, and
+  what was on screen stays, or the book's screen leaves (below); the rest
+  as before. The response-head parsing is gone.
+- **Downloads block**, under the app's own popup ("Downloading <title>",
+  `Popup::show`, no bar, no Cancel) over the screen as it was, buttons
+  and all; nothing reaches them while it blocks (`net::download`). Back or
+  Home on the device (`b` in a walk) stops it in the firmware: nothing is
+  kept, and the book's screen leaves, as one Back did while it downloaded
+  in the background. Then the book's screen shows the result in place of
+  the popup (Downloaded and Read, or the badge saying why). Background
+  downloads, `Msg::Progress`, `Msg::LeaveDownload`, `on_key` and `tick` on
+  the Book screen are gone.
+- **Files**: `files::config` and `files::cache`, flat in the app's own
+  folder (`<app folder>/catalogs.json`, `<app folder>/cache-feed0a.json`
+  and its `.r12`, `.p1`... beside it, `cache-metadata.json`). The desktop
+  runner's folder is `/app`: the storage fixtures moved from
+  `.config/app/` to `app/`, and `new` and `downloaded` got an empty
+  `app/` (no call makes a folder; on a device the app's folder holds the
+  app).
+- **Text**: plain `dsn_text_input`, which opens empty: the prompt says the
+  value it replaces, "Username (now: ann)" (cut to 36 bytes; never the
+  password). Cancel keeps the value, nothing typed empties the field (the
+  address keeps its value), as before.
+- **Covers**: a drawn closed book only (`components/cover.rs`); the cover
+  fetch, "Loading Cover", `publication::cover` and its `images` reading are
+  gone. (Back since: the last section.)
+
+What was lost:
+
+- Download progress (the bar, "Loading" without a size) and background
+  downloads; the bar's arrow and a tap no longer reach the app while a
+  download blocks (Back and Home do, through the firmware).
+- Cover pictures.
+- 403 told from 401 ("Access Refused"): both are Needs Sign-In (or Could
+  Not Sign In when one was sent). Digest detection (a 400 to a signed
+  request, "Sign-In Not Supported"): it is Could Not Load now.
+- The keyboard starting from a field's value.
+
+Sizes, `dsn report`, release build:
+
+| | before (rv32imc) | after (rv32im) |
+|---|---:|---:|
+| app.bin | 108,768 B | 145,544 B |
+| `.text` | 98,696 B (budget of 2026-12-12) | 138,536 B |
+| asks | 122,896 B | 159,744 B |
+| heap peak / heap! | 8,888 / 10,416 B | 8,864 / 10,416 B |
+| stack peak / stack! | 2,948 / 3,168 B | 2,924 / 3,232 B |
+
+RV32IM is the growth: the same code was about 141 KB of `.text` on
+rv32im before (the phase 2 research), so the migration itself saves a
+little. The link ceiling rose from 160 to 192 KB: the test build (`inspect`
+and panic messages) is 192,521 B, 9 bytes past 188 KB. `stack!` rose 3,168
+to 3,232 B, the 10 % over the peak `dsn check` asks: the peak is `caps`'s
+More Info, with the layer's 256-byte request text on the stack; a
+download's is 2,884 B. Slimming tried: dropping the cover's `images`
+reading from the data layer, -644 B (kept); the inline threshold measured
+again (23 kept); the layer's request text on the heap instead was not
+tried (it is dessen's, not the app's).
+
+Walks: the cover walks (`cover-*`, 10) and `downloading-no-size` and
+`downloading-arrow` went; `sign-in-not-supported` is `calibre-digest`
+(Could Not Load); `refused` shows Needs Sign-In; `downloading-back-home`
+is new (Back stops the download, Back again reaches Servers). The
+download walks check the popup alone: the frame that puts it up reports
+only it, and the screen below is in the picture. 353 walk runs, 0
+failed; data layer 67 + 55 tests (the two cover tests went).
+
+# Covers back, and the bar's arrow while a call blocks (2026-12-16)
+
+dessen gained two calls, `back_button` (29) and `image_convert` (55), and
+XPUI and xpui-dessen use them. This supersedes what the section above says
+of covers and of the arrow.
+
+- **The arrow stops a blocking call.** After each paint that moves it, XPUI
+  tells the host where a pushed screen's bar draws its way back, the arrow
+  and the title (`InputSource::back_button`); xpui-dessen passes it to
+  `dsn_back_button`, and the firmware takes a tap there as Back, also while
+  a call blocks. A download, a cover, More Info and a feed page are
+  stopped by the arrow as by Back. The app changes nothing for it.
+- **Covers.** `publication.cover` names the image again (`COVER_HEIGHT`,
+  `images` read as before), and `cover_png` says its type is PNG: the
+  board picks its decoder by the file's name. The Book screen shows the
+  drawn closed book first; its `tick` asks for the cover once
+  (`Msg::Cover`): Wi-Fi, then the app's "Loading Cover" popup (no Cancel)
+  over the screen, then `save_to` into `cache-cover.png` or `.jpg`, then
+  `dsn_image_convert` into `cache-cover-<hash>.bmp` (FNV-1a of the URL and
+  the height), as tall as the cover's box, and the picture deleted
+  (`src/net/cover.rs`). The cover draws the BMP from the card through
+  `xpui_dessen::library::draw_image`, centred in the box, 512 bytes of
+  stack a strip, nothing on the heap. A book opened again finds its BMP and
+  draws it in the first paint, without the network. Back, Home or the
+  arrow while it loads stops it and leaves the book (`dismiss`); anything
+  else (no Wi-Fi, a 404, a file the board cannot read) leaves the closed
+  book. The ring over the placeholder is gone: the popup says it.
+  Converted covers stay in the cache, one file of about 2 KB a book seen.
+- **Fixtures.** The covers are back (`covers/first.png`, `nautilus.png`,
+  `second.jpg`, `moby/small.jpg`, `robur.json`, `storage/coming`).
+  `storage/stalled` has a book whose cover server goes silent
+  (`covers/stalled.jpg.stall`) and `quiet.json`, a feed with a silent link;
+  `storage/kept` holds that book's converted BMP, made by dessen's own
+  converter at the 150 px the cover is at 480x800 in a walk. The empty
+  `app/` of `new` and `downloaded` went: the runner makes the app's folder
+  (`new/.keep` keeps the folder).
+- **Walks.** The ten cover walks are back, as they were, and their goldens
+  did not move. New: `cover-stalled` (the popup), `cover-stalled-back` and
+  `cover-stalled-arrow` (Back and the arrow leave the book), `cover-kept`
+  (the card's BMP, no network), `cover-again` (open, Back, open),
+  `downloading-arrow` and `feed-silent-arrow` (the arrow stops a download
+  and a feed page). A walk taps the arrow in pixels (`t30,32`) while the
+  app waits: the frame on screen draws only the popup, and `@back` finds
+  no bar to look in. 383 walk runs, 0 failed; data layer 67 + 58 tests.
+
+Sizes, `dsn report`, release build:
+
+| | before (2026-12-14) | after |
+|---|---:|---:|
+| app.bin | 145,544 B | 149,192 B |
+| `.text` | 138,536 B | 142,048 B |
+| asks | 159,744 B | 163,632 B |
+| heap peak / heap! | 8,864 / 10,416 B | 8,864 / 10,416 B |
+| stack peak / stack! | 2,924 / 3,232 B | 3,132 / 3,456 B |
+
+Of the 3,648 B: XPUI's telling of the arrow, 368 B; dessen's BMP drawing,
+1,148 B; the cover's fetch, conversion and cache, 1,092 B; the cover's
+canvas, the `images` reading and the rest, about 1 KB. The ring over the
+placeholder (about 860 B) and a second lookup of the cache (180 B) were cut.
+The stack's peak is `indirect`, a cover drawn from the card under the
+strip; `stack!` is the 10 % over it `dsn check` asks. The link ceiling rose
+from 192 to 200 KB: the test build is under 1 KB past 192 KB.
+
+# Covers in a bounded cache (2026-12-17)
+
+This replaces the card's side of "Covers back" (2026-12-16): the converted
+covers no longer grow without end, one `cache-cover-<hash>.bmp` per book.
+
+- **Where.** dessen's `files::Cache` (the app-side layer, no firmware
+  change): `cache-covers-<n>` beside `cache-covers.index`, in the app's
+  folder. The index is a format byte, then one 5-byte entry (the key's
+  FNV-1a hash, the slot) per cover, least recently shown first. A cover
+  opened again is moved last; a new one takes a free slot, or the least
+  recently shown one's.
+- **Key.** `opds::publication::cover_key`: FNV-1a 32 of the cover's URL,
+  then its height in pixels (little-endian), as 4 bytes. A unit test pins
+  it (`a_cover_is_cached_by_its_address_and_height`).
+- **Bound.** `COVER_SLOTS` = 32. The cover's box is 150 px tall at
+  480x800 and at 1448x1072 alike (two and three bar heights; checked with
+  `cover-kept` run at 1448x1072: a 97x150 BMP). A 1-bit BMP of a 2:3 cover
+  is 2,462 B, a square one 3,062 B: at most about 100 KB on the card for 32
+  covers no wider than tall. `image_convert` keeps the aspect and covers a
+  box 0.6 of the height wide, so a cover wider than tall costs its width,
+  and one narrower than 3:5 its extra height; a unit test checks the
+  square bound
+  (`the_cached_covers_fit_a_few_hundred_kilobytes`).
+- **When.** The kept cover is looked up before the book is made
+  (`publication::show` → `kept_cover`), so the first paint draws it; a
+  missing one is fetched on the first tick, as before. A failed conversion
+  drops its key (`Cache::remove`), so nothing broken is drawn again.
+- **Fixture.** `storage/kept` holds `cache-covers-0` (the BMP) and
+  `cache-covers.index` (`01 72 a4 6e 6b 00`: format 1, the key of
+  `covers/stalled.jpg` at 150 px, slot 0), the index written by
+  `files::Cache` itself.
+
+The stack. A lookup returns a `Path` (256 B), and the index is read into
+the lookup's frame, so made under the book's frame it put `cover-kept` at
+3,468 B. `show` now reads the publication (`read`), looks the cover up
+(`kept_cover`) and makes the book (`present_book`) in three calls of its
+own, each gone before the next, and hands the publication read on whole:
+the cover walks went from 3,068 to 2,820 B, `indirect` from 3,132 to
+2,884 B, and the peak is `caps`, 2,924 B at More Info. Splitting `show`
+in two (lookup, then the book) left the read under it: 3,764 B.
+
+Gates: clippy (four forms and the data layer's two) 0 warnings; data
+layer 67 + 60 tests; 383 walk runs, 0 failed, no golden moved; `dsn
+check` 0 problems, 0 warnings.
+
+Sizes, `dsn report`, release build, both built at one path:
+
+| | before | after |
+|---|---:|---:|
+| app.bin | 149,232 B | 151,408 B |
+| `.text` | 142,088 B | 144,268 B |
+| asks | 164,816 B | 165,840 B |
+| heap peak / heap! | 8,864 / 10,416 B | 8,864 / 10,416 B |
+| stack peak / stack! | 3,132 / 3,456 B | 2,924 / 3,456 B |
+
+Of the 2,180 B: dessen's cache, 1,428 B (`open` 1,152); `show` in three
+calls, 320 B; the key, the lookup and the conversion into a slot, less the
+hex name they replace, about 430 B. The budget in `Cargo.toml` was moved
+with `dsn report --update-budget`. `stack!` stays at 3,456 B, 18 % over
+the new peak.

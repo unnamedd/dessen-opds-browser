@@ -28,7 +28,7 @@ pub use subjects::Subjects;
 
 mod cover;
 
-pub use cover::COVER_HEIGHT;
+pub use cover::{COVER_HEIGHT, COVER_SLOTS, cover_key};
 
 mod acquisition;
 
@@ -108,6 +108,8 @@ pub struct Publication {
     /// Where the cover's href is (the image [`COVER_HEIGHT`] picks); 0
     /// when it has none: [`Publication::cover`] reads it.
     pub cover: u32,
+    /// The cover's type says PNG; else it is a JPEG, or has no type.
+    pub cover_png: bool,
 }
 
 impl Publication {
@@ -138,7 +140,7 @@ impl Publication {
                     publication.offer_acquisition(&link);
                 }
             } else if found == Some(IMAGES) {
-                publication.cover = cover::read(reader);
+                (publication.cover, publication.cover_png) = cover::read(reader);
             } else {
                 reader.skip();
             }

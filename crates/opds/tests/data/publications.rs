@@ -1,7 +1,7 @@
 //! Publication details, read again from the offsets the index recorded.
 
 use crate::common::{Rows, WINDOW, feed, fixture, publication};
-use opds::publication::Kind;
+use opds::publication::{COVER_SLOTS, Kind, cover_key};
 use opds::{Access, Error};
 
 const PUBLICATIONS: &str = "https://test.opds.io/2.0/publications.json";
@@ -305,6 +305,27 @@ fn the_cover_is_the_shortest_image_that_fills_the_box() {
         moby.cover(home.as_slice(), base).as_deref(),
         Some("https://test.opds.io/assets/moby/small.jpg")
     );
+    assert!(!moby.cover_png, "a JPEG");
+}
+
+#[test]
+fn the_cover_says_whether_it_is_a_png() {
+    // The board picks its decoder by the file's name: the app names the
+    // fetched picture by the type the feed gives.
+    let document = br#"{"metadata": {"title": "T"}, "images": [
+        {"href": "a.png", "type": "image/png", "height": 300},
+        {"href": "b.jpg", "type": "image/jpeg", "height": 600}]}"#;
+    let book = publication(document, 0, WINDOW).unwrap();
+    assert_eq!(
+        book.cover(document.as_slice(), "https://opds.example/")
+            .as_deref(),
+        Some("https://opds.example/a.png")
+    );
+    assert!(book.cover_png);
+    let document = br#"{"metadata": {"title": "T"}, "images": [{"href": "c"}]}"#;
+    let book = publication(document, 0, WINDOW).unwrap();
+    assert_ne!(book.cover, 0, "no type: taken, as a JPEG");
+    assert!(!book.cover_png);
 }
 
 #[test]
@@ -333,4 +354,25 @@ fn an_image_the_board_cannot_decode_is_left_out() {
         none.cover(document.as_slice(), "https://opds.example/dune.json"),
         None
     );
+}
+
+#[test]
+fn a_cover_is_cached_by_its_address_and_height() {
+    let address = "https://opds.example/covers/stalled.jpg";
+    let key = cover_key(address, 150);
+    // The key of the converted cover tests/fixtures/storage/kept holds.
+    assert_eq!(key, 0x001f_92ea_u32.to_le_bytes());
+    assert_eq!(key, cover_key(address, 150), "the same every time");
+    assert_ne!(key, cover_key(address, 151), "another height");
+    assert_ne!(key, cover_key("https://opds.example/covers/first.png", 150));
+}
+
+#[test]
+fn the_cached_covers_fit_a_few_hundred_kilobytes() {
+    // A 1-bit BMP: 62 bytes of header and palette, rows padded to 4 bytes.
+    let bmp = |width: usize, height: usize| 62 + height * width.div_ceil(32) * 4;
+    assert_eq!(bmp(97, 150), 2_462, "the kept fixture's size");
+    // A square cover, at the box's 150 px; then at twice that.
+    assert!(COVER_SLOTS * bmp(150, 150) <= 100 * 1024);
+    assert!(COVER_SLOTS * bmp(300, 300) <= 400 * 1024);
 }

@@ -8,7 +8,9 @@
 # saved has a catalog for each state, none an emptied list, damaged a
 # catalogs.json cut short, signed a server saved with a user name and
 # password, downloaded a Moby-Dick already on the card, calibre a server
-# that needs an Accept line and one that wants Digest. (longlist, for
+# that needs an Accept line and one that wants Digest. The app keeps its
+# files flat in its own folder, which the desktop runner names /app: its
+# saved catalogs are app/catalogs.json there. (longlist, for
 # long-lists.scenarios: lists of 32 to 500 rows.)
 # Network (net=): fixtures/net, the saved answers the data layer's tests read
 # too; a request with no file there fails as a network failure does.
@@ -434,8 +436,10 @@ check button "Edit Server" inside empty "Needs Sign-In"
 # Signing in (fixtures/storage/signed): a catalog's requests to its own
 # origin carry "Authorization: Basic" from its saved user name and
 # password; private.json (and -2, -3) answers 401 without the right one
-# (its .require), forbidden.json 403. A refused sign-in offers Edit Server, and Back from it
-# opens the page again as the server is saved now.
+# (its .require), forbidden.json 403. The firmware says only that a
+# server refused (DENIED, a 401 or a 403 alike), so a 403 is a sign-in
+# wanted too. A refused sign-in offers Edit Server, and Back from it opens
+# the page again as the server is saved now.
 walk signed-in pushed sizes=480x800,1448x1072 fs=fixtures/storage/signed net=fixtures/net expect="Paged Books" : @Members
 check bar "Members" is pushed=yes
 check button "Members" is role=back
@@ -489,20 +493,20 @@ check empty "Needs Sign-In" is shown
 check not button "Retry" is shown
 check button "Edit Server" is style=prominent
 check button "Edit Server" inside empty "Needs Sign-In"
-walk refused pushed sizes=480x800,1448x1072 fs=fixtures/storage/signed net=fixtures/net expect="This server refused access." : @Closed
+walk refused pushed sizes=480x800,1448x1072 fs=fixtures/storage/signed net=fixtures/net expect="Needs Sign-In" : @Closed
 check bar "Closed" is pushed=yes
 check button "Closed" is role=back
 check rule below bar "Closed"
-check empty "Access Refused" is shown
+check empty "Needs Sign-In" is shown
 check not button "Retry" is shown
-check not button "Edit Server" is shown
+check button "Edit Server" is style=prominent
+check button "Edit Server" inside empty "Needs Sign-In"
 # Calibre serves OPDS 2 only to a request that asks for it: a feed asks
 # with "Accept: application/opds+json", a publication's own document with
 # the publication type first (fixtures/net/calibre.example: each answers
-# 401 without its Accept line). Every request goes through
-# dsn_http_request_to_sd, which keeps the answer's head: a signed request
-# answered 400 asks for a sign-in the app cannot make (Calibre set to
-# Digest), and says so.
+# 401 without its Accept line). The firmware keeps no answer's head, so a
+# signed request answered 400 (Calibre set to Digest) is a failure like
+# any other: the app cannot tell it wants a sign-in other than Basic.
 walk calibre pushed fs=fixtures/storage/calibre net=fixtures/net expect="Frankenstein" : @Calibre
 check bar "Calibre" is pushed=yes
 check button "Calibre" is role=back
@@ -517,12 +521,12 @@ check pages below rule
 check image "Cover" inside pages
 check button "More Info" is style=bordered
 check button "Download" is style=prominent
-walk sign-in-not-supported pushed fs=fixtures/storage/calibre net=fixtures/net expect="This server asks for a sign-in method" : @"Calibre Digest"
+walk calibre-digest pushed fs=fixtures/storage/calibre net=fixtures/net expect="Could Not Load" : @"Calibre Digest"
 check bar "Calibre Digest" is pushed=yes
 check button "Calibre Digest" is role=back
 check rule below bar "Calibre Digest"
-check empty "Sign-In Not Supported" is shown
-check not button "Retry" is shown
+check empty "Could Not Load" is shown
+check button "Retry" is style=prominent
 walk not-opds pushed fs=fixtures/storage/saved net=fixtures/net skip=text expect="Not an OPDS Catalog" : n n n n n n n c
 check bar "Old Catalog" is pushed=yes
 check button "Old Catalog" is role=back
@@ -620,39 +624,27 @@ check button "" #1 left of button "" #2
 check button "Read" is style=prominent focused=yes
 check button "More Info" is style=bordered
 check not button "Download" is shown
-# A book downloads while the app runs on: a popup says which, with a bar,
-# over the screen, which stays as it was; Back is the way out. The bar's
-# network sign is up meanwhile.
-# Its server goes silent at 30 of 73 bytes here
+# A book downloads with the app blocked: the app's own popup says which,
+# with no bar and no Cancel, over the screen, which stays as it was, its
+# buttons too; Back and Home are the way out (the firmware's, which stop
+# the download). The bar's network sign is up meanwhile.
+# Its server goes silent here
 # (fixtures/net/test.opds.io/assets/chambrejaune/file.epub.stall), so the
-# walk ends on the popup, the bar at 41 %.
+# walk ends on the popup. The popup is drawn over the screen as it was,
+# and that frame reports the popup alone: the screen below, its buttons
+# and the bar's network sign are in the picture.
 walk downloading pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text expect="Downloading Le Mystère de la cha…" : c n n n n n n n n n c @Download
-check bar "Le Mystère de la chambre jaune" is pushed=yes
-check button "Le Mystère de la chambre jaune" is role=back
-check rule below bar "Le Mystère de la chambre jaune"
-check pages below rule
-check image "Cover" inside pages
-check button "More Info" is style=bordered
-check button "More Info" left of button "Download"
-check button "Download" is style=prominent focused=yes
-check progress "Network" is shown
-check popup "Downloading Le Mystère de la cha…" is progress=41
-check popup "Downloading Le Mystère de la cha…" below rule
+check popup "Downloading Le Mystère de la cha…" is shown
 check not button "Cancel" is shown
-# A tap on the screen meanwhile starts nothing, More Info included: the
-# download runs on, its popup up.
-walk downloading-tap pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Downloading Le Mystère de la cha…" : c n n n n n n n n n c @Download @"More Info"
-check bar "Le Mystère de la chambre jaune" is pushed=yes
-check button "Le Mystère de la chambre jaune" is role=back
-check rule below bar "Le Mystère de la chambre jaune"
-check pages below rule
-check image "Cover" inside pages
-check button "More Info" is style=bordered
-check button "Download" is style=prominent
-check progress "Network" is shown
-check popup "Downloading Le Mystère de la cha…" is progress=41
+# A tap outside the popup meanwhile does nothing, on More Info included
+# (it never reaches the app, which is blocked): the download runs on, its
+# popup up. The tap is in pixels: the frame on screen draws only the popup.
+walk downloading-tap pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Downloading Le Mystère de la cha…" : c n n n n n n n n n c @Download t152,766
+check popup "Downloading Le Mystère de la cha…" is shown
+check not button "Cancel" is shown
 # Back leaves the book in one press while it downloads, and stops it: the
-# catalog shows, its row on the book, the network sign down.
+# firmware stops the download (cancelled, nothing kept), and the app leaves
+# the book. The catalog shows, its row on the book, the network sign down.
 walk downloading-back pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Le Mystère de la chambre jaune" : c n n n n n n n n n c @Download b
 check bar "OPDS Test Catalog" is pushed=yes
 check button "OPDS Test Catalog" is role=back
@@ -665,17 +657,15 @@ check badge "Free" #1 is state=todo
 check badge is shown
 check not popup is shown
 check not progress "Network" is shown
-# So does the bar's back arrow, the Back key drawn, on touch.
-walk downloading-arrow pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Le Mystère de la chambre jaune" : c n n n n n n n n n c @Download @back
-check bar "OPDS Test Catalog" is pushed=yes
-check button "OPDS Test Catalog" is role=back
-check rule below bar "OPDS Test Catalog"
-check list is shown
-check group "French Classics" below list
-check focus below list
-check "Le Mystère de la chambre jaune" #1 inside focus
-check badge "Free" #1 is state=todo
-check badge is shown
+# Back again goes on to Servers, the app's home: a stopped download leaves
+# nothing behind.
+walk downloading-back-home sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="OPDS Test Catalog" : c n n n n n n n n n c @Download b b
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check focus is shown
+check "OPDS Test Catalog" inside focus
+check "Hold a server for its options." below focus
 check not popup is shown
 check not progress "Network" is shown
 # Stopped, nothing is kept: the book opened again offers Download.
@@ -690,39 +680,48 @@ check button "More Info" left of button "Download"
 check button "Download" is style=prominent focused=yes
 check not badge is shown
 check not popup is shown
-# A server that gives no size: no bar, "Loading" alone
-# (centredelaterre/file.epub.headers says chunked; it goes silent at once).
-walk downloading-no-size pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Loading" : c n n n n n n n n n n c @Download
-check bar "Voyage au centre de la Terre" is pushed=yes
-check button "Voyage au centre de la Terre" is role=back
-check rule below bar "Voyage au centre de la Terre"
-check pages below rule
-check image "Cover" inside pages
-check button "More Info" is style=bordered
-check button "Download" is style=prominent
-check progress "Network" is shown
-check popup "Loading" is shown
-check not popup "Loading" is progress=0
-check not button "Cancel" is shown
-check tag "Science Fiction" inside pages
-check tag "Action & Aventure" right of tag "Science Fiction"
-# More Info and a feed page wait on their server, as ever: the app's own
-# short popup stays up, with no bar, while it is silent (the board draws
-# nothing of its own), and Back stops it.
+# So does the bar's back arrow, tapped while the app waits: the firmware
+# takes a tap on the arrow and the title as Back (xpui told it where they
+# are), and stops the download. The frame on screen draws only the popup:
+# @back taps where the app told the host the arrow is.
+walk downloading-arrow pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Le Mystère de la chambre jaune" : c n n n n n n n n n c @Download @back
+check bar "OPDS Test Catalog" is pushed=yes
+check button "OPDS Test Catalog" is role=back
+check rule below bar "OPDS Test Catalog"
+check list is shown
+check group "French Classics" below list
+check focus below list
+check "Le Mystère de la chambre jaune" #1 inside focus
+check badge "Free" #1 is state=todo
+check badge is shown
+check not popup is shown
+check not progress "Network" is shown
+# More Info and a feed page wait on their server as a download does: the
+# app's own short popup stays up, with no bar, while it is silent (the
+# board draws nothing of its own), and Back stops it.
 walk more-info-silent pushed sizes=480x800 fs=fixtures/storage/new net=fixtures/net skip=text expect="Looking Up" : c n n n n n n n n n c @"More Info"
 check popup "Looking Up" is shown
 check not button "Cancel" is shown
 walk feed-silent sizes=480x800 fs=fixtures/storage/silent net=fixtures/net expect="Opening Silent Server" : @"Silent Server"
 check popup "Opening Silent Server" is shown
 check not button "Cancel" is shown
-# Back stops it: the servers show again, as they were.
-walk feed-silent-back sizes=480x800 fs=fixtures/storage/silent net=fixtures/net expect="Silent Server" : @"Silent Server" b
+# Back stops it, and does what Back does on the servers, the app's home:
+# it leaves the app (the walk ends with it). Nothing is painted on the way
+# out: the last frame is the popup, and the reader's own screen comes next.
+walk feed-silent-back sizes=480x800 fs=fixtures/storage/silent net=fixtures/net expect="Opening Silent Server" : @"Silent Server" b
+check popup "Opening Silent Server" is shown
+check not button "Cancel" is shown
+# From a feed on screen, the bar's back arrow, tapped (@back) while the
+# next page waits on its silent server, is Back: it stops the page, and
+# leaves the feed as Back does, in one refresh. The servers show, the
+# focus on the one the feed came from.
+walk feed-silent-arrow sizes=480x800 fs=fixtures/storage/stalled net=fixtures/net expect="Quiet Shelf" : @"Quiet Shelf" @"Silent Shelf" @back
 check bar "Servers" is pushed=no
 check rule below bar "Servers"
 check button "Add Server" is style=icon
 check focus is shown
-check "Silent Server" inside focus
-check "silent.example" below "Silent Server"
+check "Quiet Shelf" inside focus
+check "Les Indes noires" above focus
 check "Hold a server for its options." below focus
 check not popup is shown
 check not progress "Network" is shown
@@ -789,6 +788,63 @@ check not image "Cover picture" is shown
 check tag "Adventure" inside pages
 check button "More Info" is style=bordered
 check button "Download" is style=prominent
+check not progress is shown
+# Leaving while a cover comes: its server goes silent here
+# (fixtures/net/opds.example/covers/stalled.jpg.stall), so the walk ends on
+# the app's own popup, with no Cancel, over the book and its placeholder.
+walk cover-stalled pushed sizes=480x800 fs=fixtures/storage/stalled net=fixtures/net expect="Loading Cover" : @"Les Indes noires"
+check popup "Loading Cover" is shown
+check not button "Cancel" is shown
+# Back stops it and leaves the book, in the one press: the servers show
+# again, as they were.
+walk cover-stalled-back sizes=480x800 fs=fixtures/storage/stalled net=fixtures/net expect="Les Indes noires" : @"Les Indes noires" b
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check focus is shown
+check "Les Indes noires" inside focus
+check "Quiet Shelf" below "Les Indes noires"
+check not popup is shown
+check not progress "Network" is shown
+# So does a tap on the bar's back arrow (@back, where the app told the
+# host it is: the frame on screen draws only the popup).
+walk cover-stalled-arrow sizes=480x800 fs=fixtures/storage/stalled net=fixtures/net expect="Les Indes noires" : @"Les Indes noires" @back
+check bar "Servers" is pushed=no
+check rule below bar "Servers"
+check button "Add Server" is style=icon
+check focus is shown
+check "Les Indes noires" inside focus
+check not popup is shown
+check not progress "Network" is shown
+# A cover converted on an earlier visit is drawn from the card: nothing is
+# fetched (its server would go silent), and no popup shows.
+# fixtures/storage/kept holds the BMP a first visit makes at 480x800
+# (dessen's converter, at the cover box's 150 px), in slot 0 of the cache of
+# covers (cache-covers-0), and the cache's index naming it
+# (cache-covers.index, written by dessen's files::Cache).
+walk cover-kept pushed sizes=480x800 fs=fixtures/storage/kept net=fixtures/net expect="Jules Verne" : @"Les Indes noires"
+check bar "Les Indes noires" is pushed=yes
+check button "Les Indes noires" is role=back
+check rule below bar "Les Indes noires"
+check pages below rule
+check image "Cover picture" inside pages
+check not image "Cover" is shown
+check button "More Info" is style=bordered
+check button "Download" is style=prominent
+check not popup is shown
+check not progress is shown
+# A book opened again shows the cover its first visit converted.
+walk cover-again pushed sizes=480x800 fs=fixtures/storage/coming net=fixtures/net expect="Jules Verne" : @Nautilus b @Nautilus
+check bar "Nautilus" is pushed=yes
+check button "Nautilus" is role=back
+check rule below bar "Nautilus"
+check pages below rule
+check image "Cover picture" inside pages
+check not image "Cover" is shown
+check tag "Adventure" inside pages
+check button "More Info" is style=bordered
+check button "Download" is style=prominent
+check not popup is shown
 check not progress is shown
 walk read pushed sizes=480x800,800x480 fs=fixtures/storage/new net=fixtures/net skip=text expect="Downloaded" : c n n n n n n n n c @Download @Read
 check bar "Moby-Dick" is pushed=yes
@@ -1386,20 +1442,10 @@ check button "More Info" left of button "Sample"
 check button "Sample" left of button "Buy"
 check button "Buy" is style=prominent focused=yes
 # The sample is fetched as "<title> (Sample)" and opened in the reader.
-# It downloads as a book does, the app running on, so the last frame
-# before the reader is the popup with its bar at the last step the
-# desktop gives, three quarters of its 73 bytes: 73 %.
+# It downloads as a book does, the app blocked, so the last frame before
+# the reader is the popup.
 walk sampled pushed fs=fixtures/storage/shop net=fixtures/net : @"Book Shop" @"Sampled Book" @Sample
-check bar "Sampled Book" is pushed=yes
-check button "Sampled Book" is role=back
-check rule below bar "Sampled Book"
-check pages below rule
-check image "Cover" inside pages
-check button "More Info" is style=bordered
-check button "Sample" is style=bordered
-check button "Buy" is style=prominent
-check progress "Network" is shown
-check popup "Downloading Sampled Book" is progress=73
+check popup "Downloading Sampled Book" is shown
 check not button "Cancel" is shown
 # The shop answers Buy with its own page: not an EPUB, not kept.
 walk not-a-book pushed fs=fixtures/storage/shop net=fixtures/net expect="The download was not an EPUB, so it was not kept." : @"Book Shop" @"Sampled Book" @Buy
@@ -1416,4 +1462,9 @@ check button "Buy" is style=prominent
 walk indirect pushed fs=fixtures/storage/shop net=fixtures/net expect="Nautilus" : @"Book Shop" @"Linked Book" @Download
 check bar "Nautilus" is pushed=yes
 check button "Nautilus" is role=back
+check rule below bar "Nautilus"
+check pages below rule
+check image "Cover picture" inside pages
+check tag "Adventure" inside pages
+check button "More Info" is style=bordered
 check button "Download" is style=prominent

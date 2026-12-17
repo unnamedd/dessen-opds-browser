@@ -134,49 +134,9 @@ pub fn is_epub(head: &[u8]) -> bool {
     head.starts_with(b"PK\x03\x04")
 }
 
-/// Whether a file that starts with `head` is a picture a board draws: a
-/// JPEG or a PNG. A cover that is not one (an error page, a WebP) shows
-/// the placeholder from the first paint.
-pub fn is_picture(head: &[u8]) -> bool {
-    head.starts_with(b"\xFF\xD8\xFF") || head.starts_with(b"\x89PNG")
-}
-
-/// How far a download of `total` bytes is at `received`, in percent, for
-/// a popup's bar: never past 100, and 0 with no size given. In 32 bits,
-/// past 42 MB as well.
-pub fn percent(received: u32, total: u32) -> u32 {
-    if total == 0 {
-        return 0;
-    }
-    let share = match received.checked_mul(100) {
-        Some(scaled) => scaled / total,
-        None => received / (total / 100).max(1),
-    };
-    share.min(100)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_download_goes_from_none_to_all_in_percent() {
-        assert_eq!(percent(0, 0), 0, "no size: no share");
-        assert_eq!(percent(40, 100), 40);
-        assert_eq!(percent(1, 3), 33);
-        assert_eq!(percent(19, 19), 100);
-        assert_eq!(percent(20, 19), 100, "never past all of it");
-        assert_eq!(percent(150_000_000, 300_000_000), 50, "past 42 MB");
-    }
-
-    #[test]
-    fn only_a_jpeg_or_a_png_is_a_picture() {
-        assert!(is_picture(b"\xFF\xD8\xFF\xE0rest"));
-        assert!(is_picture(b"\x89PNG\r\n"));
-        assert!(!is_picture(b"<html>"));
-        assert!(!is_picture(b"RIFF....WEBP"));
-        assert!(!is_picture(b"\xFF\xD8"));
-    }
 
     fn target_on(card: &[(&str, Existing)]) -> Result<Target, Error> {
         target("Jules Verne", "Voyage", &mut |path| {

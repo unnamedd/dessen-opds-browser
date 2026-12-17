@@ -8,15 +8,15 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use opds::words::{self, Fact};
-use opds::{Access, Error, Publication, download, http, publication::Offer, text};
-use opds_browser::net::{self, Progress, Started};
+use opds::{Access, Error, Publication, http, publication::Offer, text};
+use opds_browser::net;
 use opds_browser::session::{Document, Page, Session};
+use xpui::SwipeDir;
 use xpui::prelude::*;
 use xpui::{
-    Alignment, Badge, BadgeState, ButtonStyle, Font, NavigationScreen, PagedView, Paging, Popup,
-    TagList, join, present,
+    Alignment, Badge, BadgeState, ButtonStyle, Font, NavigationScreen, PagedView, Paging, TagList,
+    join, present,
 };
-use xpui::{Key, SwipeDir, dismiss};
 
 use super::Msg;
 use super::more_info::MoreInfo;
@@ -38,19 +38,6 @@ enum Copy {
     Failed(Error),
 }
 
-/// A download the screen shows while it runs, in a popup with a bar; Back
-/// stops it and leaves, and nothing else on the screen starts anything
-/// meanwhile.
-struct Downloading {
-    download: net::Download,
-    /// "Downloading" and the title, cut to a popup's line.
-    message: String,
-    /// The sample: it opens in the reader once saved.
-    sample: bool,
-    /// How it stood when last shown.
-    shown: Progress,
-}
-
 /// One publication, on a screen of its own.
 pub struct Book {
     session: &'static Session,
@@ -68,19 +55,19 @@ pub struct Book {
     /// What the button that acts on its link says: Download, Borrow, Place
     /// Hold, Buy.
     action: &'static str,
-    /// The cover's picture, fetched to the card: only its path, as the
-    /// board draws it from there. Until it is fetched (while
-    /// `publication.cover` still says where it is), and when it cannot be
-    /// had, the placeholder shows.
+    /// The cover's picture on the card, as the board draws it: only its
+    /// path. Until it is fetched (while `publication.cover` still says
+    /// where it is), and when it cannot be had, the placeholder shows.
     picture: Option<net::File>,
     paging: Paging,
-    downloading: Option<Downloading>,
 }
 
 /// Shows the publication at `offset` of page `number` of `page`, or says
 /// why it cannot be read. Out of line, so the publication and the book are never in the
 /// frames of the feed screen and [`feed::open`](super::feed::open), which
-/// read feeds through deeper calls.
+/// read feeds through deeper calls. Its own frame stays small: reading the
+/// publication, looking its cover up and making the book are each a call of
+/// their own, and the publication read is handed on whole, never moved.
 #[inline(never)]
 pub fn show(
     session: &'static Session,
@@ -88,23 +75,74 @@ pub fn show(
     (number, offset): (u8, u32),
     owns_page: bool,
 ) -> Result<(), Error> {
-    let (publication, document) = session.publication(page, number, offset)?;
+    let mut read = read(session, page, (number, offset));
+    let picture = match &mut read {
+        Ok((publication, document)) => kept_cover(publication, document),
+        Err(_) => None,
+    };
+    present_book(session, read, owns_page, picture)
+}
+
+/// The publication and its document ([`Session::publication`]). Out of
+/// line, as reading it takes a deep frame: gone before the cover is looked
+/// up.
+#[inline(never)]
+fn read(
+    session: &'static Session,
+    page: &mut Page,
+    (number, offset): (u8, u32),
+) -> Result<(Publication, Document), Error> {
+    session.publication(page, number, offset)
+}
+
+/// The cover of `publication` as an earlier visit converted it, when the
+/// card keeps it: drawn from the first paint, without the network, and the
+/// publication has no cover left to fetch. Out of line, so the cache's
+/// paths and index are never on the stack under the book's frame.
+#[inline(never)]
+fn kept_cover(publication: &mut Publication, document: &Document) -> Option<net::File> {
+    let address = document.link(publication.cover)?;
+    let file = net::kept_cover(&address, Cover::size().height)?;
+    publication.cover = 0;
+    Some(file)
+}
+
+/// The book's screen made and shown, for the publication `read`. Out of
+/// line, as the book is large.
+#[inline(never)]
+fn present_book(
+    session: &'static Session,
+    read: Result<(Publication, Document), Error>,
+    owns_page: bool,
+    picture: Option<net::File>,
+) -> Result<(), Error> {
+    let (publication, document) = read?;
     let offer = publication
         .acquisition()
         .map_or_else(Offer::default, |link| link.offer(&document.file));
-    present(Book::new(session, document, publication, offer, owns_page));
+    present(Book::new(
+        session,
+        document,
+        publication,
+        offer,
+        owns_page,
+        picture,
+    ));
     Ok(())
 }
 
 impl Book {
-    /// The screen for `publication`, read from the page on screen; looks
-    /// on the card for a copy a download already made.
+    /// The screen for `publication`, read from `document`, a page on
+    /// screen, with its cover as an earlier visit converted it
+    /// ([`kept_cover`]); looks on the card for a copy a download already
+    /// made.
     pub fn new(
         session: &'static Session,
         document: Document,
         mut publication: Publication,
         offer: Offer,
         owns_page: bool,
+        picture: Option<net::File>,
     ) -> Book {
         let summary = publication.summary(SUMMARY_MAX);
         // Shown in pieces from here on: the description goes before they
@@ -129,9 +167,8 @@ impl Book {
             pieces,
             copy,
             action,
-            picture: None,
+            picture,
             paging: Paging::new(),
-            downloading: None,
         }
     }
 
@@ -158,11 +195,9 @@ impl Book {
             said,
             Facts { facts: &self.facts },
         ];
-        let (picture, coming) = match &self.picture {
-            Some(file) => (Some(file.path.as_slice()), false),
-            None => (None, self.publication.cover != 0),
+        let cover = Cover {
+            picture: self.picture.as_ref().map(|file| file.path.as_slice()),
         };
-        let cover = Cover { picture, coming };
         hstack![16; cover, about.flexible()].align(Alignment::Start)
     }
 
@@ -216,19 +251,32 @@ impl Book {
             .push(next)
     }
 
-    /// The cover, fetched to the card while the placeholder's ring, the
-    /// bar's network sign and "Loading Cover" show; `None`, the
-    /// placeholder stays, on any failure.
-    fn picture(&self) -> Option<net::File> {
-        let address = self.document.link(self.publication.cover)?;
-        let _loading = net::connected("Loading Cover").ok()?;
-        self.session.signed(|sign_in| net::cover(&address, sign_in))
+    /// The cover the card does not keep ([`kept_cover`]): fetched and
+    /// converted under the app's "Loading Cover" popup, over the
+    /// placeholder. Back or Home stops the fetch, and the Back then leaves
+    /// the screen, as it does (the host hands it on); on a failure, or that
+    /// stop, the placeholder stays meanwhile.
+    /// Once it is fetched, or not, the publication has no cover left to
+    /// fetch.
+    #[inline(never)]
+    fn cover(&mut self) {
+        let at = core::mem::take(&mut self.publication.cover);
+        let height = Cover::size().height;
+        let Some(address) = self.document.link(at) else {
+            return;
+        };
+        let publication = &self.publication;
+        let fetched = self
+            .session
+            .signed(|sign_in| net::fetch_cover(publication, &address, height, sign_in));
+        if let Ok(file) = fetched {
+            self.picture = Some(file);
+        }
     }
 
-    /// Acts on the link its button names, as a download: started, signed
-    /// in on the catalog's own server, and shown in a popup while the app
-    /// runs on ([`Book::moved`]). A link to a publication document opens
-    /// it, as a page.
+    /// Acts on the link its button names, as a download, signed in on the
+    /// catalog's own server ([`Book::fetch`]). A link to a publication
+    /// document opens it, as a page.
     fn download(&mut self) {
         let Some(link) = self.publication.acquisition() else {
             return;
@@ -246,51 +294,23 @@ impl Book {
         self.fetch(&address, &title, false);
     }
 
-    /// Starts fetching the book at `address` to the card as `title`; one
-    /// already there is the end at once. `sample`: it opens in the reader
-    /// once saved.
+    /// Fetches the book at `address` to the card as `title`, under a
+    /// popup that says so, while the screen and its buttons stay as they
+    /// are (nothing reaches them while it blocks); one already there is
+    /// the end at once. `sample`: it opens in the reader once saved. Back
+    /// or Home stops it, and the Back then leaves the screen, as it does
+    /// (the host hands it on); the screen says nothing of the stop.
     fn fetch(&mut self, address: &str, title: &str, sample: bool) {
         let author = self.publication.author();
-        let started = self
+        let message = words::downloading(&self.publication.title);
+        let saved = self
             .session
-            .signed(|sign_in| net::start(address, author, title, sign_in));
-        match started {
-            Ok(Started::Coming(download)) => {
-                self.downloading = Some(Downloading {
-                    download,
-                    message: words::downloading(&self.publication.title),
-                    sample,
-                    shown: Progress::Coming {
-                        received: 0,
-                        total: 0,
-                    },
-                });
-            }
-            Ok(Started::Already(path)) => self.saved(path, sample),
-            Err(error) => self.failed(error, sample),
-        }
-    }
-
-    /// The download moved or ended: the popup shows how far it is, and at
-    /// its end the book is on the card (the sample opens), or the badge
-    /// says why not; stopped, the book is as it was and nothing is said.
-    fn moved(&mut self) {
-        let Some(downloading) = &mut self.downloading else {
-            return;
-        };
-        downloading.shown = downloading.download.progress();
-        let Progress::Ended(end) = downloading.shown else {
-            return;
-        };
-        let Some(Downloading {
-            download, sample, ..
-        }) = self.downloading.take()
-        else {
-            return;
-        };
-        match download.finish(end) {
+            .signed(|sign_in| net::download(address, (author, title), sign_in, &message));
+        match saved {
             Ok(path) => self.saved(path, sample),
-            Err(error) => self.failed(error, sample),
+            Err(error) if !error.is_said() => {}
+            // The badge says why.
+            Err(error) => self.copy = Copy::Failed(error),
         }
     }
 
@@ -300,23 +320,6 @@ impl Book {
             net::open_book(&path);
         } else {
             self.copy = Copy::Saved(path);
-        }
-    }
-
-    /// A download failed: the badge says why; stopped, the book is as it
-    /// was before any download (a sample leaves it as it is).
-    fn failed(&mut self, error: Error, sample: bool) {
-        if error.is_said() {
-            self.copy = Copy::Failed(error);
-        } else if !sample {
-            self.copy = Copy::None;
-        }
-    }
-
-    /// Stops the download, if one runs: no file is kept.
-    fn stop(&mut self) {
-        if let Some(downloading) = self.downloading.take() {
-            downloading.download.stop();
         }
     }
 
@@ -350,53 +353,17 @@ impl Screen for Book {
         items.extend(self.tags().map(Modifiers::boxed));
         items.extend(pieces);
         let pages = PagedView::new(self.paging.clone(), 16, items).turns(Msg::Previous, Msg::Next);
-        // While it downloads: the title and a bar, or "Loading" alone while
-        // no size is known. Back stops it and leaves.
-        let showing = self
-            .downloading
-            .as_ref()
-            .map(|downloading| match downloading.shown {
-                Progress::Coming { received, total } if total > 0 => (
-                    downloading.message.as_str(),
-                    Some(download::percent(received, total)),
-                ),
-                _ => ("Loading", None),
-            });
-        let bar =
-            showing.and_then(|(message, percent)| Some(Popup::new(message).progress(percent?)));
-        let plain = showing
-            .filter(|(_, percent)| percent.is_none())
-            .map(|(message, _)| Popup::new(message));
         NavigationScreen::new(pages)
             .title(self.publication.title.as_str())
             .paging(self.paging.clone())
             .footer(self.actions())
-            .popup(bar)
-            .popup(plain)
     }
 
     fn update(&mut self, message: Msg) {
-        // While a book downloads, the screen stays as it is, but nothing on
-        // it starts more: only Back, which stops it and leaves.
-        let starts = matches!(
-            message,
-            Msg::Download | Msg::Sample | Msg::MoreInfo | Msg::Subject(_)
-        );
-        if starts && self.downloading.is_some() {
-            return;
-        }
         match message {
-            Msg::Cover => {
-                self.picture = self.picture();
-                self.publication.cover = 0;
-            }
+            Msg::Cover => self.cover(),
             Msg::Download => self.download(),
             Msg::Sample => self.sample(),
-            Msg::Progress => self.moved(),
-            Msg::LeaveDownload => {
-                self.stop();
-                dismiss();
-            }
             Msg::Read => {
                 if let Copy::Saved(path) = &self.copy {
                     net::open_book(path);
@@ -426,13 +393,9 @@ impl Screen for Book {
         }
     }
 
-    /// A download's news, when it moved or ended. Else the placeholder is
-    /// on screen, its ring turning: now the cover is fetched, once.
+    /// The screen has shown with the placeholder: now the cover is
+    /// fetched, once.
     fn tick(&self) -> Option<Msg> {
-        if let Some(downloading) = &self.downloading {
-            let news = downloading.download.progress() != downloading.shown;
-            return news.then_some(Msg::Progress);
-        }
         let wanted = self.picture.is_none() && self.publication.cover != 0;
         wanted.then_some(Msg::Cover)
     }
@@ -441,17 +404,10 @@ impl Screen for Book {
         super::turn(direction)
     }
 
-    /// Back while it downloads, the key or the bar's arrow: one press
-    /// stops the download and leaves, never a first to close the popup.
-    fn on_key(&self, key: Key) -> Option<Msg> {
-        (key == Key::Back && self.downloading.is_some()).then_some(Msg::LeaveDownload)
-    }
-
     /// Leaving: let go of the publication before the page below is read
     /// again. XPUI calls this as it pops the screen, then drops the screen,
     /// then uncovers the one below.
     fn on_exit(&mut self) {
-        self.stop();
         if self.owns_page {
             self.session.leave();
         }

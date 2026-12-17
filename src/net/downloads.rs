@@ -1,6 +1,6 @@
 //! Downloading a book: where it goes on the card, and the download, which
-//! runs while the app runs on (`dsn_download_start`): the screen shows how
-//! far it is and stops it when it goes.
+//! blocks the app while it runs, under the app's own popup: Back and Home
+//! stop it.
 
 use alloc::string::String;
 
@@ -9,32 +9,7 @@ use opds::{Error, url};
 use xpui_dessen::system;
 
 use super::SignIn;
-use super::request::{failed, text};
-
-/// What asking for a download did.
-pub enum Started {
-    /// It is coming.
-    Coming(Download),
-    /// Already on the card there; nothing is fetched.
-    Already(String),
-}
-
-/// A book downloading in the background, to `path`.
-pub struct Download {
-    path: String,
-    /// Whether it went signed: a refusal then means a wrong sign-in.
-    signed: bool,
-}
-
-/// How a [`Download`] stands, as the board says.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Progress {
-    /// Still coming: the bytes so far, of `total` (0 when the server gave
-    /// no size).
-    Coming { received: u32, total: u32 },
-    /// It ended, with this code: [`Download::finish`] says what it made.
-    Ended(i32),
-}
+use super::request::request;
 
 /// Where a publication by `author` titled `title` is on the card already,
 /// if a download put it there: nothing is fetched.
@@ -60,57 +35,28 @@ pub fn open_book(path: &str) {
     system::dsn_open_book(path.as_bytes());
 }
 
-/// Starts downloading a book to where the firmware's own catalog puts
-/// books, never over a file that is there, and returns at once. Wi-Fi is
-/// joined first, by [`connect`](super::connect).
-pub fn start(
+/// Downloads the book at `address`, by `author` titled `title`, to where
+/// the firmware's own catalog puts books, never over a file that is there:
+/// its path once it is on the card (at once when a download put it there
+/// before). Wi-Fi is joined first, then `message` shows in a popup, with
+/// no Cancel: the download blocks until it ends, and Back or Home stops it
+/// ([`Error::Cancelled`], nothing kept).
+pub fn download(
     address: &str,
-    author: &str,
-    title: &str,
+    (author, title): (&str, &str),
     sign_in: Option<&SignIn>,
-) -> Result<Started, Error> {
+    message: &str,
+) -> Result<String, Error> {
     let path = match download::target(author, title, &mut existing)? {
-        Target::Already(path) => return Ok(Started::Already(path)),
+        Target::Already(path) => return Ok(path),
         Target::Fetch(path) => path,
     };
     if !url::is_web(address) || address.len() > 1024 {
         return Err(Error::BadUrl);
     }
-    super::connect()?;
-    let (request, signed) = text(address, sign_in, "");
-    match system::dsn_download_start(request.as_bytes(), &[], path.as_bytes()) {
-        0 => Ok(Started::Coming(Download { path, signed })),
-        failure => Err(Error::from_fetch(failure)),
-    }
-}
-
-impl Download {
-    /// How it stands: news at each `DSN_EV_DOWNLOAD`, and the same
-    /// answer when asked again; an end is kept.
-    pub fn progress(&self) -> Progress {
-        let mut progress = [0; 8];
-        let answer = system::dsn_download_status(&mut progress);
-        let received = u32::from_le_bytes([progress[0], progress[1], progress[2], progress[3]]);
-        let total = u32::from_le_bytes([progress[4], progress[5], progress[6], progress[7]]);
-        match answer {
-            system::DSN_PENDING => Progress::Coming { received, total },
-            end => Progress::Ended(end),
-        }
-    }
-
-    /// What it made, once it ended with `end`: the book's path, or why not
-    /// ([`Error::Cancelled`] when it was stopped; nothing was kept).
-    pub fn finish(self, end: i32) -> Result<String, Error> {
-        match end {
-            0.. => finish(self.path),
-            failure => Err(failed(failure, self.signed)),
-        }
-    }
-
-    /// Stops it: no file is kept.
-    pub fn stop(self) {
-        system::dsn_download_cancel();
-    }
+    let _downloading = super::connected(message)?;
+    request(address, path.as_bytes(), sign_in, "")?;
+    finish(path)
 }
 
 /// The book a download saved at `path`, once it is known to be one: what

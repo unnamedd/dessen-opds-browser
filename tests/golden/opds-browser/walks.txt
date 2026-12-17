@@ -74,7 +74,7 @@ needs-sign-in needs-sign-in waiting
 refused refused waiting
 calibre calibre waiting
 calibre-document calibre-document waiting
-sign-in-not-supported sign-in-not-supported waiting
+calibre-digest calibre-digest waiting
 not-opds not-opds waiting
 broken broken waiting
 could-not-load could-not-load waiting
@@ -85,20 +85,26 @@ book-page-2 book-page-2 waiting
 book-page-2-by-keys book-page-2-by-keys waiting
 download download waiting
 downloading downloading waiting
-downloading-tap downloading-tap waiting
+downloading-tap downloading waiting
 downloading-back downloading-back waiting
-downloading-arrow downloading-back waiting
+downloading-back-home root waiting
 downloading-back-again downloading-back-again waiting
-downloading-no-size downloading-no-size waiting
+downloading-arrow downloading-back waiting
 more-info-silent more-info-silent waiting
 feed-silent feed-silent waiting
-feed-silent-back feed-silent-back waiting
+feed-silent-back feed-silent [exit 0]
+feed-silent-arrow feed-silent-arrow waiting
 cover-fetched cover-fetched waiting
 cover-download cover-download waiting
 cover-more-info-back cover-more-info-back waiting
 cover-tag cover-tag waiting
 cover-back cover-back waiting
 cover-lost cover-lost waiting
+cover-stalled cover-stalled waiting
+cover-stalled-back cover-stalled-back waiting
+cover-stalled-arrow cover-stalled-back waiting
+cover-kept cover-kept waiting
+cover-again cover-fetched waiting
 read download [launch reader /Herman Melville - Moby-Dick.epub]
 already download waiting
 feed-downloaded feed-downloaded waiting

@@ -1,13 +1,15 @@
-# Every app is a dessen image: RV32IMC (compressed instructions, about a
-# quarter smaller than RV32IM; riscv32im-unknown-none-elf here and in
-# rust-toolchain.toml also runs on a VM built without them), linked by
-# dessen's link script: the link fails past APP_MEM.
+# Every app is a dessen image: RV32IM, which a device's VM runs (built
+# without compressed instructions, DVM_RVC=0, the default; RV32IMC,
+# riscv32imc-unknown-none-elf here and in rust-toolchain.toml, is about a
+# quarter smaller but needs a VM built with DVM_RVC=1), linked by dessen's
+# link script: the link fails past APP_MEM.
 #
-# This app asks for about 116 KB, more than the 64 KB a dessen app links in,
+# This app asks for about 156 KB, more than the 64 KB a dessen app links in,
 # so it requires psram (app.json) and runs on PSRAM boards only until code
-# runs from outside RAM (TASK-163). It links at 160 KB: the release build and
+# runs from outside RAM (TASK-163). It links at 200 KB: the release build and
 # the test build `dsn test` makes (with `inspect` and panic messages, about
-# 15 KB more) both fit; 128 KB holds only the first.
+# 36 KB more on RV32IM) both fit; 192 KB holds only the first since covers
+# came back (the test build is under 1 KB over), 160 KB only the first too.
 #
 # Building against local checkouts of xpui, xpui-backends or dessen: put a
 # [patch] table in .cargo/local.toml (keep it out of git). Without it the git
@@ -15,9 +17,9 @@
 include = [{ path = "local.toml", optional = true }]
 
 [build]
-target = "riscv32imc-unknown-none-elf"
+target = "riscv32im-unknown-none-elf"
 
-[target.riscv32imc-unknown-none-elf]
+[target.riscv32im-unknown-none-elf]
 rustflags = [
     "-C", "link-arg=-Tdessen.ld",
     "-C", "link-arg=--defsym=APP_MEM=65536",
@@ -29,14 +31,14 @@ rustflags = [
     # Inline a little more than opt-level "z" does: an xpui app is built from
     # small shared pieces, and folding the small ones into their one or two
     # callers costs less than the calls (smaller, and faster on the VM). For
-    # rv32imc on Rust 1.100, 16 to 20 give the smallest image of 0 to 40 (one
-    # and the same; 23 was the smallest for rv32im); measure 10 to 30 again
-    # when the toolchain moves (`dsn check` warns when this line is missing).
-    "-C", "llvm-args=-inline-threshold=20",
+    # rv32im on Rust 1.100, 21 to 25 give the smallest image of 10 to 30 (one
+    # and the same; 16 to 20 were the smallest for rv32imc); measure 10 to 30
+    # again when the toolchain moves (`dsn check` warns when this line is missing).
+    "-C", "llvm-args=-inline-threshold=23",
 ]
 
-# The 160 KB, in a table of its own: cargo joins a target.'cfg(..)' table's
+# The 200 KB, in a table of its own: cargo joins a target.'cfg(..)' table's
 # flags after target.<triple>'s, lld keeps the last --defsym of a symbol, and
 # `dsn test` replaces target.<triple>'s flags for its test build, not these.
 [target.'cfg(target_arch = "riscv32")']
-rustflags = ["-C", "link-arg=--defsym=APP_MEM=163840"]
+rustflags = ["-C", "link-arg=--defsym=APP_MEM=204800"]

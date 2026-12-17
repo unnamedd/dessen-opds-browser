@@ -1,0 +1,6 @@
+{"metadata": {"title": "Quiet Shelf"},
+ "links": [{"rel": "self", "href": "https://opds.example/quiet.json", "type": "application/opds+json"}],
+ "navigation": [
+  {"href": "https://silent.example/opds.json", "title": "Silent Shelf", "type": "application/opds+json"},
+  {"href": "nautilus.json", "title": "Nautilus", "type": "application/opds-publication+json"}
+ ]}

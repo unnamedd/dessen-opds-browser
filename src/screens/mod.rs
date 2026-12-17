@@ -69,8 +69,4 @@ pub enum Msg {
     Cover,
     /// Open the feed of the publication's subject at this index.
     Subject(usize),
-    /// The download moved or ended: show how it stands.
-    Progress,
-    /// Back while it downloads: stop it and leave, in the one press.
-    LeaveDownload,
 }

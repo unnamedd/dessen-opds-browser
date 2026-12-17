@@ -9,8 +9,6 @@ fn every_error_has_a_title_and_a_sentence() {
         Error::Malformed,
         Error::NeedsSignIn,
         Error::WrongSignIn,
-        Error::Refused,
-        Error::SignInUnsupported,
         Error::NotFound,
         Error::Network,
         Error::TooLarge,
