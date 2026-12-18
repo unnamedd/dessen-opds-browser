@@ -4,8 +4,8 @@ version = 4
 
 [[package]]
 name = "dessen"
-version = "0.1.0"
-source = "git+https://github.com/Free-Ink/dessen?branch=improvements-on-sdk#dfecd9e5f19e38d92354bb3b204b5f64cbbf9818"
+version = "0.2.0"
+source = "git+https://github.com/Free-Ink/dessen?branch=master#d9de61fe2f6d02dfbe973b73a7e6ad9e8e6dda0a"
 
 [[package]]
 name = "opds"
@@ -29,7 +29,7 @@ source = "git+https://github.com/XPUI-Framework/xpui-framework?branch=main#bbf70
 [[package]]
 name = "xpui-chrome"
 version = "0.2.0"
-source = "git+https://github.com/XPUI-Framework/xpui-chrome?branch=main#e7d7adfdf1049815c78e8fcdc50bf6e5be8baa4f"
+source = "git+https://github.com/XPUI-Framework/xpui-chrome?branch=main#7dc085bd510ba34ae4c6f7ab056dab20cc7b3a73"
 dependencies = [
  "xpui",
 ]
@@ -37,7 +37,7 @@ dependencies = [
 [[package]]
 name = "xpui-dessen"
 version = "0.2.0"
-source = "git+https://github.com/XPUI-Framework/xpui-backends?branch=main#db60006db13d857637e6b781055124bfcf550c4c"
+source = "git+https://github.com/XPUI-Framework/xpui-backends?branch=main#bd89782ad85d9bd116a1e847d7891f317e248e51"
 dependencies = [
  "dessen",
  "xpui",
